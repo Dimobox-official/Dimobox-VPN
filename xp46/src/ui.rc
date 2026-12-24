@@ -1,0 +1,20 @@
+1 ICON "dimobox-vpn.ico"
+3 ICON "active.ico"
+2 BITMAP "sky.bmp"
+#pragma code_page(65001)
+#include <windows.h>
+200 DIALOGEX 0,0,264,194
+STYLE DS_CENTER | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Dimobox   /   Режим подключения"
+FONT 9, "Tahoma"
+BEGIN
+ AUTORADIOBUTTON "Локальный SOCKS5 и HTTP",202,12,10,235,14,WS_GROUP
+ AUTORADIOBUTTON "TAP для одной сети IPv4 + локальный прокси",203,12,30,242,14
+ AUTORADIOBUTTON "Весь интернет IPv4 через TAP",204,12,48,240,14
+ LTEXT "Сеть или адрес с маской, например 192.168.50.0/24",206,13,69,242,12
+ EDITTEXT 201,13,83,231,15,ES_AUTOHSCROLL | WS_TABSTOP | WS_BORDER
+ LTEXT "Для TAP нужен отдельный адаптер TAP-Windows с именем Dimobox, DHCP и права администратора. IPv6, локальные маршруты и локальный DNS могут идти напрямую. При отключении восстановится обычный доступ.",205,13,106,237,55
+ DEFPUSHBUTTON "Применить",IDOK,91,169,80,17
+ PUSHBUTTON "Отмена",IDCANCEL,177,169,67,17
+END
+

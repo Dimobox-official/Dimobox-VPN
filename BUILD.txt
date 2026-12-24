@@ -1,0 +1,51 @@
+﻿Dimobox 4.6 / XP SP3 x86
+Сборочная машина — Windows x64, PowerShell 7, w64devkit i686 в tools\w64devkit.
+1. Поместите официальный go1.24.13.windows-amd64.zip в core45.
+   Выполните core45/build45-core.ps1 в отдельном процессе PowerShell.
+   Скрипт проверяет SHA256 SDK и применяет патчи для XP. Модули в core45/modules.
+   Для TAP заменён tun_windows.go в копии sing-tun. WinTun для этой версии не нужен.
+   Скопируйте core45/box.exe в xp46. Перенесите каталоги go и gopath из core45
+   в корень исходников для других компонентов. Запустите из корня
+. ./xp46/env.ps1
+cd xp46/telegram-proxy-HEAD
+go.exe build -trimpath -ldflags "-s -w" -o ../TgBridge.exe .
+Set-XpImage "$pwd\..\TgBridge.exe"
+go.exe test ./internal/websocket ./internal/socks5 ./internal/config ./internal/pool
+cd ..
+./src/build-enroll.ps1 -sdk ../go
+Copy-Item enroll-rebuilt.exe enroll.exe
+cd ..
+2. Сверьте хеши собственных бинарных файлов с константами в extras.h и LanGateway.ps1.
+   После проверки исходников обновите хеши, если ваша сборка отличается.
+   Скомпилируйте интерфейс и хост через ./build46.ps1. В комплекте Mbed TLS 3.6.8
+   с заголовками, исходниками library и готовыми библиотеками для x86.
+   Для DimoboxCheck повторите команду gcc для клиента с src/sites.c вместо
+   src/client.c, без -mwindows, измените файл назначения на DimoboxCheck.exe.
+   Для NSIS 3.13 перенесите Setup.nsi в подкаталог pack46. Создайте внутри
+   pack46 папку Dimobox-4.6-XP-x86 с шестью exe из пакета, текстами лицензий,
+   README.txt, cacert.pem и LanGateway.ps1. Рядом с корнем исходников создайте
+   каталог outputs. Запустите makensis из pack46.
+3. Стенд в lab46. Скопируйте туда box.exe. Соберите lab.c, http.c, fulltest.c, check.c, ztest.c
+   и echo44.c как консольные приложения с флагами клиента и -I../xp46/src,
+   добавив ../xp46/src/cJSON.c, библиотеки ws2_32, advapi32, iphlpapi и Mbed TLS.
+   В lab46 выполните ./box.exe generate tls-keypair test.invalid > sample-pair.txt
+   и ./run.ps1, затем ./runHTTP.ps1. Сгенерированные ключи не распространяются.
+   Для теста XP на отдельной машине без внешней сети настройте выделенный TAP
+   как в README. В server.json для локального direct добавьте override_address
+   со значением 127.0.0.1 и override_port 18348. На D:\lab поместите сервер,
+   тестовые exe, cacert.pem стенда, leaf.pem, server.key, links.txt и server.json.
+
+   В D:\ поместите всё содержимое клиентской папки, check.exe и test.cmd.
+   Запускайте test.cmd только в отдельной XP без внешней сети. Он создаёт
+   временные маршруты IPv4 для реального теста и запускает клиент в режиме
+   --zap-start без записи в реестр. Для запуска ztest.exe нужен именно
+   тестовый файл cacert.pem в D:\lab. Не используйте его в основном клиенте.
+4. Дополнительные тесты, выполняемые на сборочной машине
+   gcc -Os -Ixp46/src lab46/routes.c -lws2_32 -o lab46/routes.exe
+   gcc -Os lab46/autotest.c -o lab46/autotest.exe
+   routes использует имитацию таблицы маршрутов, autotest проверяет команды
+   автозапуска в памяти. Файл regpart.h получен из zui46.h от run46 до zStop.
+5. Ядро и SDK совпадают с 4.5. В интерфейсе добавлен частичный перенос tpws.
+   MIT, bol-van, https://github.com/bol-van/zapret, см. LICENSE-Zapret.txt.
+   Из protocol.c перенесена часть разбора TLS, обработка записей адаптирована
+   из tamper.c. В составе нет исполняемых файлов winws, WinDivert и драйверов.

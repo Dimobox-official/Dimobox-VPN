@@ -1,0 +1,37 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+TgWsProxy*
+releases/
+bin/
+
+# Test
+*.test
+*.out
+
+# Go
+vendor/
+go.work
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs
+*.log
+proxy.log
+startup.log
+
+# Config
+config.json
