@@ -20,3 +20,12 @@
 /gocache/
 /tools/
 /pack46/
+!/app47/cacert.pem
+/app47/offline.txt
+/uni46/j292/
+/uni46/j514/
+/uni46/*.jar
+/nsis/
+/setup43/app/
+/setup43/x86/
+/tslab47/

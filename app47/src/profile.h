@@ -1,0 +1,149 @@
+typedef struct{char cipher[32],congestion[16];char priv[45],peer[45],ips[200],reserved[20];char uuid[37],pbk[44],sid[17],fp[20],obfs[513],service[256];int reality,vision,grpc,salamander;char host[256],sni[256];unsigned char id[16];int port,proto,ws,method;char password[513],path[1025],wsHost[256];} Profile;
+static int hex(unsigned char c){return c>='0'&&c<='9'?c-'0':tolower(c)>='a'&&tolower(c)<='f'?tolower(c)-'a'+10:-1;}
+static int decode(char*s){
+ char*d=s;while(*s){if(*s=='%'){
+ if(!s[1]||!s[2]||hex(s[1])<0||hex(s[2])<0)return 0;
+ int n=hex(s[1])*16+hex(s[2]);if(n<32||n==127)return 0;*d++=n;s+=3;
+ }else *d++=*s++;}*d=0;return 1;
+}
+static char *unwrap(char*s){
+ const char*prefix[]={"incy://import/","happ://add/","v2raytun://import/","happ://import/","v2rayng://install-config?url=","streisand://import/",NULL};
+ for(int i=0;prefix[i];i++)if(starts(s,prefix[i])){
+  s+=strlen(prefix[i]);if(starts(s,"vmess%3a")||starts(s,"anytls%3a")||starts(s,"tuic%3a")||starts(s,"https%3a")||starts(s,"vless%3a")||starts(s,"trojan%3a")||starts(s,"ss%3a")||starts(s,"hy2%3a")||starts(s,"hysteria2%3a"))if(!decode(s))return NULL;break;
+ }return s;
+}
+
+enum {VL,TR,SS,HY,WG,VM,TUIC,ANY,TS};
+static const wchar_t*labeltype(Profile*p){
+ if(p->proto==VM)return p->ws?L"VMess WSS":L"VMess TLS";
+ if(p->proto==TUIC)return L"TUIC v5";
+ if(p->proto==ANY)return L"AnyTLS";
+ if(p->proto==WG)return L"WireGuard / WARP";
+ if(p->proto==HY)return p->salamander?L"Hysteria 2 + Salamander":L"Hysteria 2";
+ if(p->reality)return p->grpc?L"REALITY gRPC":p->vision?L"REALITY Vision":L"VLESS REALITY";
+ if(p->grpc)return L"VLESS TLS gRPC";
+ if(p->vision)return L"VLESS TLS Vision";
+ if(p->proto==SS)return p->method==1?L"SS AES-128-GCM":p->method==2?L"SS AES-256-GCM":L"SS ChaCha20-Poly1305";
+ if(p->proto==TR)return p->ws?L"Trojan WSS":L"Trojan TLS";
+ return p->ws?L"VLESS WSS":L"VLESS TLS";
+}
+static int ssdecode(char*s,Profile*p){
+ if(strlen(s)>1024||!decode(s))return 0;
+ char cred[1100]={0};size_t n=0;
+ if(strchr(s,':'))strcpy(cred,s);
+ else {
+  char b[1030];strcpy(b,s);
+  for(char*x=b;*x;++x)if(*x=='-')*x='+';else if(*x=='_')*x='/';
+  while(strlen(b)%4)strcat(b,"=");
+  if(mbedtls_base64_decode((unsigned char*)cred,sizeof cred-1,&n,(unsigned char*)b,strlen(b))||memchr(cred,0,n))return 0;
+ }
+ char*pw=strchr(cred,':');if(!pw)return 0;*pw++=0;
+ if(!*pw||strlen(pw)>512)return 0;
+ p->method=EQ(cred,"aes-128-gcm")?1:EQ(cred,"aes-256-gcm")?2:EQ(cred,"chacha20-ietf-poly1305")?3:0;
+ strcpy(p->password,pw);SecureZeroMemory(cred,sizeof cred);return p->method!=0;
+}
+#include "vmimport.h"
+static int parse(char *s,Profile*p){
+ if(strlen(s)>8192||strpbrk(s,"\r\n\t"))return 0;
+ memset(p,0,sizeof *p);strcpy(p->path,"/");
+ strcpy(p->fp,"chrome");
+ if(starts(s,"vmess://"))return vmparse(s+8,p);
+ if(starts(s,"tuic://")){s+=7;p->proto=TUIC;}
+ else if(starts(s,"anytls://")){s+=9;p->proto=ANY;}
+ else if(starts(s,"hy2://")){s+=6;p->proto=HY;}
+ else if(starts(s,"hysteria2://")){s+=12;p->proto=HY;}
+ else if(starts(s,"vless://")){s+=8;p->proto=VL;}
+ else if(starts(s,"trojan://")){s+=9;p->proto=TR;}
+ else if(starts(s,"ss://")){s+=5;p->proto=SS;}
+ else return 0;
+ s[strcspn(s,"#")]=0;char *at=strchr(s,'@');if(!at||s==at)return 0;*at=0;
+ if(p->proto==SS){if(!ssdecode(s,p))return 0;}
+ else if(p->proto==TR||p->proto==HY||p->proto==ANY){if(!decode(s)||!*s||strlen(s)>512)return 0;strcpy(p->password,s);}
+ else {
+  if(p->proto==TUIC){
+   char*pass=strchr(s,':');if(!pass||pass-s!=36)return 0;*pass++=0;
+   if(!*pass||!decode(pass)||strlen(pass)>512)return 0;strcpy(p->password,pass);
+  }
+  if(strlen(s)!=36)return 0;strcpy(p->uuid,s);
+  for(int i=0;i<16;i++){
+   if(i==4||i==6||i==8||i==10){if(*s++!='-')return 0;}
+   if(hex(s[0])<0||hex(s[1])<0)return 0;
+   p->id[i]=16*hex(s[0])+hex(s[1]);s+=2;
+  }
+ }
+ char*h=at+1,*c=strchr(h,':');if(!c)return 0;*c++=0;
+ if(!validhost(h))return 0;strcpy(p->host,h);strcpy(p->sni,h);
+ char*q;p->port=strtol(c,&q,10);if(p->port<1||p->port>65535)return 0;
+ if(*q=='/')q++;
+ if(*q&&*q!='?')return 0;
+ if(p->proto==SS)return !*q||!q[1];
+ int tls=p->proto==TR||p->proto==HY||p->proto==ANY||p->proto==TUIC,hasSni=0;
+ if(*q)q++;while(q&&*q){
+  char*key=q;q=strchr(key,'&');if(q)*q++=0;
+  if(!*key)continue;
+  char*v=strchr(key,'=');if(!v)return 0;*v++=0;
+  if(!decode(v))return 0;if(!*v)continue;
+  if(EQ(key,"security")&&EQ(v,"tls")&&!p->reality)tls=1;
+  else if(EQ(key,"security")&&EQ(v,"reality")&&p->proto==VL&&!tls)p->reality=1;
+  else if(EQ(key,"pbk")&&strlen(v)==43&&strspn(v,"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_")==43)strcpy(p->pbk,v);
+  else if(EQ(key,"sid")&&strlen(v)<=16&&strlen(v)%2==0&&strspn(v,"abcdefABCDEF0123456789")==strlen(v))strcpy(p->sid,v);
+  else if(EQ(key,"flow")&&EQ(v,"xtls-rprx-vision")&&p->proto==VL)p->vision=1;
+  else if(EQ(key,"type")&&EQ(v,"grpc")&&p->proto==VL)p->grpc=1;
+  else if(EQ(key,"serviceName")&&strlen(v)<256)strcpy(p->service,v);
+  else if(EQ(key,"obfs")&&EQ(v,"salamander")&&p->proto==HY)p->salamander=1;
+  else if(EQ(key,"obfs-password")&&strlen(v)<=512&&p->proto==HY)strcpy(p->obfs,v);
+  else if(p->proto==TUIC&&(EQ(key,"congestion_control")||EQ(key,"congestion-control"))&&(EQ(v,"bbr")||EQ(v,"cubic")||EQ(v,"new_reno")))strcpy(p->congestion,v);
+  else if(p->proto==TUIC&&EQ(key,"alpn")&&EQ(v,"h3"))p->method=1;
+  else if(p->proto==TUIC&&EQ(key,"udp_relay_mode")&&EQ(v,"native"))continue;
+  else if(EQ(key,"insecure")&&(EQ(v,"false")||EQ(v,"0")))continue;
+  else if(EQ(key,"alpn")&&EQ(v,"h3")&&p->proto==HY)continue;
+  else if(EQ(key,"spx")&&EQ(v,"/"))continue;
+  else if(EQ(key,"sni")&&validhost(v)){strcpy(p->sni,v);hasSni=1;}
+  else if(EQ(key,"type")&&(EQ(v,"tcp")||EQ(v,"raw")||EQ(v,"ws")))p->ws=EQ(v,"ws");
+  else if(EQ(key,"host")&&validhost(v))strcpy(p->wsHost,v);
+  else if(EQ(key,"path")&&v[0]=='/'&&strlen(v)<=1024&&!strpbrk(v," \t\r\n"))strcpy(p->path,v);
+  else if((EQ(key,"encryption")||EQ(key,"headerType"))&&EQ(v,"none"))continue;
+  else if(EQ(key,"allowInsecure")&&(EQ(v,"false")||EQ(v,"0")))continue;
+  else if(EQ(key,"fp")&&strlen(v)<20&&strspn(v,"abcdefghijklmnopqrstuvwxyz0123456789")==strlen(v))strcpy(p->fp,v);
+  else return 0;
+ }
+ if((p->proto==TUIC||p->proto==ANY)&&p->ws)return 0;
+ if(!p->ws&&(p->wsHost[0]||strcmp(p->path,"/")))return 0;
+ if(p->reality&&(!p->pbk[0]||!hasSni||p->ws))return 0;
+ if(!p->reality&&(p->pbk[0]||p->sid[0]))return 0;
+ if((p->vision&&(p->ws||p->grpc))||(p->grpc&&p->ws)||(!p->grpc&&p->service[0]))return 0;
+ if(p->proto==HY&&(p->ws||p->salamander!=!!p->obfs[0]))return 0;
+ return tls||p->reality;
+}
+static int unpack(char*s){
+ if(strstr(s,"://"))return 1;
+ char*d=s;
+ for(char*p=s;*p;p++)if(!isspace((unsigned char)*p))*d++=*p=='-'?'+':*p=='_'?'/':*p;
+ while((d-s)%4)*d++='=';*d=0;
+ size_t n;unsigned char*raw=malloc(CAP+1);if(!raw)return 0;
+ int ok=!mbedtls_base64_decode(raw,CAP,&n,(unsigned char*)s,d-s)&&n>0&&!memchr(raw,0,n);
+ if(ok){memcpy(s,raw,n);s[n]=0;}free(raw);return ok;
+}
+static int getprofiles(char*src,Profile*arr,int*bad){
+ int count=0;*bad=0;
+ if(!strncmp(src,"\xef\xbb\xbf",3))src+=3;
+ if(!unpack(src))return 0;
+ if(!strncmp(src,"\xef\xbb\xbf",3))src+=3;
+ for(char*s=src;s&&*s;){
+  char*e=strpbrk(s,"\r\n");if(e)*e++=0;
+  while(isspace((unsigned char)*s))s++;
+  char*d=s+strlen(s);while(d>s&&isspace((unsigned char)d[-1]))*--d=0;
+  if(*s&&*s!='#'){
+   char*v=unwrap(s);if(v&&count<512&&parse(v,arr+count))count++;else (*bad)++;
+  }s=e;
+ }return count;
+}
+
+
+
+
+
+
+
+
+
