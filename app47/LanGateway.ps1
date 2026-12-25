@@ -54,7 +54,7 @@ $cfg=@{
 }
 $json=$cfg|ConvertTo-Json -Depth 10 -Compress
 $exe=Join-Path $PSScriptRoot 'box.exe'
-if((Get-FileHash $exe -Algorithm SHA256).Hash -ne 'D95D7A85C84055720DD5E4981DC664F0C2A780D6DD51B38D2A8BB1F5944C447D'){throw 'Unexpected box.exe'}
+if((Get-FileHash $exe -Algorithm SHA256).Hash -ne '0A6121C9807FEF700A2AD36378AF54FA77FA1DD37109957789DEE6C6E191C808'){throw 'Unexpected box.exe'}
 $json | & $exe check -c stdin
 if($LASTEXITCODE){throw 'Configuration rejected'}
 if($CheckOnly){Write-Output 'Gateway config OK';return}

@@ -32,7 +32,7 @@ static int restoreProfile(Profile*p){
 }
 static int obtain(Profile*p,int offline){
  wchar_t file[MAX_PATH+120],cmd[70];swprintf(file,MAX_PATH+120,L"%ls\\enroll.exe",base);
- if(!checked(file,"F8895D556F31267317AE7A92CF54EB9F7FC391CFC685C9614A9A914540D11C8D"))return 7;
+ if(!checked(file,"10C88D1773E3657CC63E3775471634F0786213DDE9623D869D66444236015C45"))return 7;
  wcscpy(cmd,offline?L"enroll.exe --offline":L"enroll.exe --register");
  SECURITY_ATTRIBUTES sa={sizeof sa,NULL,TRUE};STARTUPINFOW si={0};PROCESS_INFORMATION pi={0};
  HANDLE rd=NULL,wr=NULL,nul=INVALID_HANDLE_VALUE;char buf[4096]={0},copy[4096];int result=7;

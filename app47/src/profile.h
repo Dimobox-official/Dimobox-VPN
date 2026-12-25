@@ -7,7 +7,7 @@ static int decode(char*s){
  }else *d++=*s++;}*d=0;return 1;
 }
 static char *unwrap(char*s){
- const char*prefix[]={"incy://import/","happ://add/","v2raytun://import/","happ://import/","v2rayng://install-config?url=","streisand://import/",NULL};
+ const char*prefix[]={"dimobox://import/","dimobox://add/","quattro://import/","quattrovpn://import/","quattro://add/","hiddify://import/","hiddify://install-config?url=","v2raytun://add/","incy://add/","incy://import/","happ://add/","v2raytun://import/","happ://import/","v2rayng://install-config?url=","streisand://import/",NULL};
  for(int i=0;prefix[i];i++)if(starts(s,prefix[i])){
   s+=strlen(prefix[i]);if(starts(s,"vmess%3a")||starts(s,"anytls%3a")||starts(s,"tuic%3a")||starts(s,"https%3a")||starts(s,"vless%3a")||starts(s,"trojan%3a")||starts(s,"ss%3a")||starts(s,"hy2%3a")||starts(s,"hysteria2%3a"))if(!decode(s))return NULL;break;
  }return s;

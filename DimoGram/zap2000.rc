@@ -1,0 +1,13 @@
+#pragma code_page(65001)
+#include <windows.h>
+200 DIALOGEX 0,0,284,100
+STYLE DS_CENTER | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+CAPTION "Dimobox   /   Zapret 2000"
+FONT 9,"Tahoma"
+BEGIN
+ LTEXT "SOCKS5    127.0.0.1 : 10809       •      TCP 80, 443",-1,12,10,260,14
+ LTEXT "Укажите адрес прокси в настройках приложения.",201,12,32,260,31
+ DEFPUSHBUTTON "Запустить",202,12,69,76,21
+ PUSHBUTTON "Режимы и тесты…",203,94,69,109,21
+ PUSHBUTTON "В трей",204,209,69,63,21
+END

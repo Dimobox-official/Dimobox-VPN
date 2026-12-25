@@ -2,6 +2,8 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
+#include <wspiapi.h>
+static int legacy50(void){return LOWORD(GetVersion())==5;}
 #include <wincrypt.h>
 #include <stdint.h>
 #include <stdio.h>

@@ -7,25 +7,26 @@ static int checked(const wchar_t*path,const char*expected){
  return !bad;
 }
 
+#include "tglaunch.h"
 static HANDLE tgProcess,tgJob;
 
 static void stopBridge(void){
- if(tgJob){CloseHandle(tgJob);tgJob=NULL;}
+ if(tgJob){if(legacy50())TerminateJobObject(tgJob,0);CloseHandle(tgJob);tgJob=NULL;}
  if(tgProcess){WaitForSingleObject(tgProcess,1500);CloseHandle(tgProcess);tgProcess=NULL;}
- tg=0;
+ tg=0;tgOffer=0;
 }
 static int bridgeGreeting(void){
- TLS*t=openlink("127.0.0.1",1443,NULL);if(!t)return 0;
+ TLS*t=openlink("127.0.0.1",tgPort,NULL);if(!t)return 0;
  DWORD tm=1000;setsockopt(t->s,SOL_SOCKET,SO_RCVTIMEO,(char*)&tm,sizeof tm);
  unsigned char b[2];int ok=put(t->s,(unsigned char*)"\5\1\0",3)&&exact(t->s,b,2)&&b[0]==5&&!b[1];drop(t);return ok;
 }
 static int startBridge(void){
- wchar_t file[MAX_PATH+80],cmd[]=L"TgBridge.exe --local";swprintf(file,MAX_PATH+80,L"%ls\\TgBridge.exe",base);
- if(tgProcess||!checked(file,"D62F7F5F50C3444865F5A9D03F8F48DEAD28771DD27CAAEB0C2A157B4B2F24EB")||tcpLocal(1443,80))return 0;
+ wchar_t file[MAX_PATH+80],cmd[80];tgPort=tcpLocal(1443,80)?1444:1443;wcscpy(cmd,tgPort==1443?L"TgBridge.exe --local":L"TgBridge.exe --local-alt");swprintf(file,MAX_PATH+80,L"%ls\\TgBridge.exe",base);
+ if(tgProcess||!checked(file,"A06680D61EE39651CA6E916BAD97E58C4505162A1A47D7CA07946B32721465E7")||tcpLocal(tgPort,80))return 0;
  STARTUPINFOW si={0};PROCESS_INFORMATION pi={0};si.cb=sizeof si;
  JOBOBJECT_EXTENDED_LIMIT_INFORMATION lim={0};lim.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
  tgJob=CreateJobObjectW(NULL,NULL);
- if(!tgJob||!SetInformationJobObject(tgJob,JobObjectExtendedLimitInformation,&lim,sizeof lim)||
+ if(!tgJob||(!legacy50()&&!SetInformationJobObject(tgJob,JobObjectExtendedLimitInformation,&lim,sizeof lim))||
     !CreateProcessW(file,cmd,NULL,NULL,FALSE,CREATE_NO_WINDOW|CREATE_SUSPENDED,NULL,base,&si,&pi)){stopBridge();return 0;}
  tgProcess=pi.hProcess;
  int ok=AssignProcessToJobObject(tgJob,tgProcess)&&ResumeThread(pi.hThread)!=(DWORD)-1;
@@ -33,9 +34,10 @@ static int startBridge(void){
  tg=1;return 1;
 }
 static void scan(void){
- if(tgProcess&&WaitForSingleObject(tgProcess,0)==WAIT_OBJECT_0){stopBridge();say(L"TG WS завершён. Проверьте порт 1443 и cacert.pem.");}
- if(tg==1&&tgProcess&&tcpLocal(1443,50)&&bridgeGreeting()){
-  tg=2;say(L"TG WS готов. Выберите SOCKS5 127.0.0.1:1443 в Telegram.");
+ if(tgProcess&&WaitForSingleObject(tgProcess,0)==WAIT_OBJECT_0){stopBridge();say(L"TG WS завершён. Проверьте порты 1443, 1444 и cacert.pem.");}
+ if(tg==1&&tgProcess&&tcpLocal(tgPort,50)&&bridgeGreeting()){
+  tg=2;say(tgPort==1444?L"TG WS готов. Выберите SOCKS5 127.0.0.1:1444 в Telegram.":L"TG WS готов. Выберите SOCKS5 127.0.0.1:1443 в Telegram.");
+  if(tgOffer){tgOffer=0;tgPrompt50(tgPort);}
  }
 }
 static void tailStart(void){
@@ -46,7 +48,7 @@ static void tailStart(void){
  if(port<1||port>65535||port==1443||tcpLocal(port,60)){say(L"Выберите свободный порт, например 10808.");return;}
  if(MessageBoxW(win,L"Подключиться к своей сети Tailscale?\n\nСкопируйте одноразовый ключ авторизации своей сети tskey-auth-… в буфер обмена. При подтверждении клиент передаст его Tailscale. Будет создан временный узел dimobox. Данные состояния хранятся в %APPDATA%\\Dimobox\\Tailscale.\n\nИспользуйте только свой ключ и очистите буфер после подключения.",L"Tailscale",MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION)!=IDYES)return;
  wchar_t file[MAX_PATH+80];swprintf(file,MAX_PATH+80,L"%ls\\box.exe",base);
- if(!checked(file,"D95D7A85C84055720DD5E4981DC664F0C2A780D6DD51B38D2A8BB1F5944C447D")||!getenv("APPDATA")){say(L"Не найден box.exe или APPDATA.");return;}
+ if(!checked(file,"0A6121C9807FEF700A2AD36378AF54FA77FA1DD37109957789DEE6C6E191C808")||!getenv("APPDATA")){say(L"Не найден box.exe или APPDATA.");return;}
  Profile p={0};p.proto=TS;
  if(OpenClipboard(win)){
   HANDLE h=GetClipboardData(CF_UNICODETEXT);wchar_t*key=h?GlobalLock(h):NULL;
@@ -72,18 +74,28 @@ static void extra(int id){
   swprintf(dir,MAX_PATH+80,L"%ls\\OpenRad",base);
   swprintf(exe,MAX_PATH+80,L"%ls\\runtime\\bin\\javaw.exe",dir);
   STARTUPINFOW si={0};PROCESS_INFORMATION pi={0};si.cb=sizeof si;
+  if(legacy50()&&GetFileAttributesW(exe)==INVALID_FILE_ATTRIBUTES){
+   HKEY k;wchar_t home[MAX_PATH]={0};DWORD bytes=sizeof(home)-2,type=0;
+   if(!RegOpenKeyExW(HKEY_LOCAL_MACHINE,L"SOFTWARE\\JavaSoft\\Java Runtime Environment\\1.6",0,KEY_QUERY_VALUE,&k)){
+    if(!RegQueryValueExW(k,L"JavaHome",NULL,&type,(BYTE*)home,&bytes)&&type==REG_SZ&&home[0]&&home[1]==':'&&home[2]=='\\')
+     swprintf(exe,MAX_PATH+80,L"%ls\\bin\\javaw.exe",home);
+    RegCloseKey(k);
+   }
+   if(GetFileAttributesW(exe)==INVALID_FILE_ATTRIBUTES){MessageBoxW(win,L"Для OpenRad в Windows 2000 нужна совместимая Java 6 x86. Клиент ищет установленную Java 6 или OpenRad\\runtime\\bin\\javaw.exe. Используйте изолированную систему.",APP,MB_ICONINFORMATION);return;}
+  }
   if(!CreateProcessW(exe,cmd,NULL,NULL,FALSE,0,NULL,dir,&si,&pi)){say(L"Не удалось открыть OpenRad. Проверьте комплект и версию Windows.");return;}
   CloseHandle(pi.hThread);CloseHandle(pi.hProcess);
   say(L"OpenRad открыт отдельно. Подключение и выход — в окне OpenRad.");return;
  }
  if(id==7){
   if(tgProcess){stopBridge();say(L"TG WS остановлен.");return;}
-  say(startBridge()?L"Запуск Telegram WS на 127.0.0.1:1443…":L"Ошибка TG WS. Проверьте TgBridge.exe и порт 1443.");return;
+  tgOffer=startBridge();say(tgOffer?L"Запуск Telegram WS…":L"Ошибка TG WS. Проверьте TgBridge.exe и порты 1443, 1444.");return;
  }
  if(id==8){if(tailActive){boxstop();activeUI=tailActive=0;say(L"Tailscale остановлен.");}else tailStart();return;}
  if(id==10){wchar_t file[MAX_PATH+80];swprintf(file,MAX_PATH+80,L"%ls\\DimoboxHost.exe",base);
  if((INT_PTR)ShellExecuteW(win,L"open",file,NULL,base,SW_SHOWNORMAL)<=32)say(L"Не найден DimoboxHost.exe.");}
 }
+
 
 
 

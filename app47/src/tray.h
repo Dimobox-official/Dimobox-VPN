@@ -11,36 +11,86 @@ static void notifyTray(int add){
 static void trayRemove(void){NOTIFYICONDATAW t={0};t.cbSize=NOTIFYICONDATAW_V2_SIZE;t.hWnd=win;t.uID=1;Shell_NotifyIconW(NIM_DELETE,&t);}
 static void reveal(void){ShowWindow(win,SW_RESTORE);SetForegroundWindow(win);}
 static void action(int);
-static void trayMenu(void){
- scan();HMENU m=CreatePopupMenu(),list=CreatePopupMenu();
- int choice=(int)SendMessageW(profiles,LB_GETCURSEL,0,0);
- AppendMenuW(m,MF_STRING,100,L"Открыть Dimobox");SetMenuDefaultItem(m,100,FALSE);
- AppendMenuW(m,MF_SEPARATOR,0,NULL);
- AppendMenuW(m,MF_STRING|(!activeUI&&(!idle()||!count||leader)?MF_GRAYED:0),101,activeUI?L"Выключить SOCKS5":L"Включить SOCKS5");
- for(int i=0;i<count;i++){
-  wchar_t name[350];swprintf(name,350,L"%hs:%d  /  %ls",arr[i].host,arr[i].port,labeltype(&arr[i]));
-  AppendMenuW(list,MF_STRING|(choice==i?MF_CHECKED:0),1000+i,name);
+static INT_PTR CALLBACK portDlg50(HWND h,UINT msg,WPARAM wp,LPARAM lp){
+ if(msg==WM_INITDIALOG){
+  SendDlgItemMessageW(h,701,EM_LIMITTEXT,5,0);
+  SetDlgItemInt(h,701,GetDlgItemInt(win,11,NULL,FALSE),FALSE);return TRUE;
  }
- AppendMenuW(m,MF_POPUP|(!count||testing||fetching||leader?MF_GRAYED:0),(UINT_PTR)list,L"Переключить профиль");
- int warp=!tailActive&&activeUI&&choice>=0&&arr[choice].proto==WG;
- AppendMenuW(m,MF_STRING|(testing||fetching||leader?MF_GRAYED:0),102,warp?L"Отключить WireGuard":L"Подключить WARP");
- AppendMenuW(m,MF_STRING|(idle()&&count&&!leader?0:MF_GRAYED),103,L"Проверить все профили");
+ if(msg!=WM_COMMAND)return FALSE;
+ if(LOWORD(wp)==IDCANCEL){EndDialog(h,0);return TRUE;}
+ if(LOWORD(wp)==IDOK){
+  BOOL numeric=FALSE;UINT port=GetDlgItemInt(h,701,&numeric,FALSE);
+  if(!numeric||!port||port>65535){MessageBoxW(h,L"Введите порт от 1 до 65535.",APP,MB_ICONWARNING);return TRUE;}
+  if(idle())SetDlgItemInt(win,11,port,FALSE);
+  EndDialog(h,1);return TRUE;
+ }
+ return FALSE;
+}
+static void item50(HMENU m,UINT id,const wchar_t*text,int enabled){
+ AppendMenuW(m,MF_STRING|(enabled?0:MF_GRAYED),id,text);
+}
+static void sub50(HMENU m,HMENU sub,const wchar_t*name,int enabled){
+ AppendMenuW(m,MF_POPUP|(enabled?0:MF_GRAYED),(UINT_PTR)sub,name);
+}
+static HMENU trayBuild50(int*warp){
+ HMENU m=CreatePopupMenu(),list=CreatePopupMenu(),links=CreatePopupMenu(),ts=CreatePopupMenu();
+ HMENU screen=CreatePopupMenu(),drivers=CreatePopupMenu(),prefs=CreatePopupMenu();
+ int choice=(int)SendMessageW(profiles,LB_GETCURSEL,0,0);
+ *warp=!tailActive&&activeUI&&choice>=0&&choice<count&&arr[choice].proto==WG;
+ wchar_t title[192];UINT port=GetDlgItemInt(win,11,NULL,FALSE);
+ item50(m,100,L"Открыть Dimobox",1);SetMenuDefaultItem(m,100,FALSE);
  AppendMenuW(m,MF_SEPARATOR,0,NULL);
-
- AppendMenuW(m,MF_STRING|(testing?MF_GRAYED:0),104,tg?L"Остановить TG WS":L"Запустить TG WS");
- peerPoll();
- HMENU ts=CreatePopupMenu();
- wchar_t ipTitle[125];swprintf(ipTitle,125,L"Скопировать мой IP    %ls",localIP);
- AppendMenuW(ts,MF_STRING|(localIP[0]?0:MF_GRAYED),110,ipTitle);
- AppendMenuW(ts,MF_STRING,111,L"Устройства сети…");
- AppendMenuW(ts,MF_STRING,112,L"Открыть консоль Tailscale в браузере");
+ swprintf(title,192,L"%ls   ·   %ls   ·   %u",activeUI?L"Отключить":L"Подключить",tailActive?L"Tailscale":tapMode==2?L"Весь IPv4":tapMode?L"TAP":L"Прокси",port);
+ item50(m,101,title,activeUI||(usable(4)&&!leader));
+ HMENU page=list;
+ for(int i=0;i<count;i++){
+  if(count>16&&i%16==0){
+   page=CreatePopupMenu();swprintf(title,192,L"Профили %d – %d",i+1,min(i+16,count));
+   sub50(list,page,title,1);
+  }
+  wchar_t name[350];swprintf(name,350,L"%d.  %hs:%d  /  %ls",i+1,arr[i].host,arr[i].port,labeltype(&arr[i]));
+  AppendMenuW(page,MF_STRING|(choice==i?MF_CHECKED:0),1000+i,name);
+ }
+ sub50(links,list,L"Выбрать и подключить",count&&!testing&&!fetching&&!leader);
+ item50(links,121,L"Вставить ссылку или подписку",usable(1));
+ item50(links,122,L"Импортировать файл…",usable(2));
+ item50(links,123,L"Обновить подписку…",usable(3));
+ AppendMenuW(links,MF_SEPARATOR,0,NULL);
+ item50(links,103,testing?L"Остановить тест":L"Проверить все профили…",usable(6)&&(!leader||testing));
+ swprintf(title,192,L"Подписки и профили   ·   %d",count);sub50(m,links,title,1);
+ item50(m,102,*warp?L"Отключить WireGuard":L"Подключить Cloudflare WARP…",!testing&&!fetching&&!leader);
+ item50(m,104,tg?L"Остановить TG WS Proxy":L"Запустить TG WS Proxy",usable(7));
+ item50(m,128,L"Предложить прокси в Telegram…",tg==2);
+ item50(m,129,L"Открыть DimoGram",1);
+#ifdef DIMOGRAM_RELEASE_URL
+ item50(m,130,L"ТГ для старых ОС начиная с windows 2000 x86 sp4",1);
+#endif
+ swprintf(title,192,L"Скопировать мой IP    %ls",localIP);
+ item50(ts,110,title,localIP[0]!=0);
+ item50(ts,111,L"Устройства сети…",1);
+ item50(ts,112,L"Открыть консоль в браузере",1);
  AppendMenuW(ts,MF_SEPARATOR,0,NULL);
- AppendMenuW(ts,MF_STRING|(tailActive||idle()?0:MF_GRAYED),105,tailActive?L"Остановить Tailscale":L"Подключить Tailscale");
- AppendMenuW(m,MF_POPUP,(UINT_PTR)ts,tsOnline?L"Tailscale   •   в сети":tailActive?L"Tailscale   •   вход…":L"Tailscale");
- AppendMenuW(m,MF_STRING,109,L"Открыть OpenRad");
- AppendMenuW(m,MF_STRING,106,zRunning?L"Zapret XP   •   вкл…":L"Zapret XP…");
- AppendMenuW(m,MF_STRING,107,L"Остановить подключения в этом окне");
- AppendMenuW(m,MF_SEPARATOR,0,NULL);AppendMenuW(m,MF_STRING,108,L"Выйти из Dimobox");
+ item50(ts,105,tailActive?L"Остановить Tailscale":L"Подключить Tailscale…",usable(8));
+ sub50(m,ts,tsOnline?L"Tailscale   •   в сети":tailActive?L"Tailscale   •   вход…":L"Tailscale",1);
+ item50(m,109,L"Radmin VPN   /   OpenRad…",usable(13));
+ sub50(m,zBuild50(),zRunning?L"Zapret XP   •   вкл":L"Zapret XP",1);
+ item50(m,124,L"Хостинг…",usable(10));
+ AppendMenuW(m,MF_SEPARATOR,0,NULL);
+ driverOptions50(drivers);sub50(m,drivers,L"Драйверы",1);
+ options50(screen);sub50(m,screen,movie50?L"Запись и скриншоты   •   REC":L"Запись и скриншоты",1);
+ if(movie50)item50(m,114,L"Остановить запись",1);
+ item50(prefs,125,L"Режим подключения и маршруты…",usable(11));
+ swprintf(title,192,L"Локальный порт   ·   %u…",port);item50(prefs,126,title,idle());
+ item50(prefs,117,L"Автозапуск компонентов…",1);
+ item50(prefs,127,L"Открыть инструкцию",1);
+ sub50(m,prefs,L"Настройки",1);
+ AppendMenuW(m,MF_SEPARATOR,0,NULL);
+ item50(m,107,L"Остановить подключения клиента",activeUI||tg||zRunning||testing||registering);
+ item50(m,108,L"Выйти из Dimobox",1);
+ return m;
+}
+static void trayMenu(void){
+ scan();peerPoll();int warp=0;HMENU m=trayBuild50(&warp);
  POINT p;GetCursorPos(&p);SetForegroundWindow(win);
  int id=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,win,NULL);DestroyMenu(m);PostMessageW(win,WM_NULL,0,0);
  if(!id)return;
@@ -49,19 +99,37 @@ static void trayMenu(void){
  else if(id==102){if(activeUI)action(5);if(!warp){stopAfter=0;action(9);}}
  else if(id==103)action(6);
  else if(id==104)action(7);
+ else if(id==128&&tg==2)tgPrompt50(tgPort);
+#ifdef DIMOGRAM_RELEASE_URL
+ else if(id==130){if((INT_PTR)ShellExecuteW(win,L"open",DIMOGRAM_RELEASE_URL,NULL,NULL,SW_SHOWNORMAL)<=32)MessageBoxW(win,DIMOGRAM_RELEASE_URL,APP,MB_ICONINFORMATION);}
+#endif
+ else if(id==129){wchar_t path[MAX_PATH+32];swprintf(path,MAX_PATH+32,L"%ls\\DimoGram.exe",base);
+ if((INT_PTR)ShellExecuteW(win,L"open",path,NULL,base,SW_SHOWNORMAL)<=32)MessageBoxW(win,L"Не удалось открыть DimoGram.",APP,MB_ICONWARNING);}
  else if(id==105)action(8);
  else if(id==110)peerCopy(win,localIP);
  else if(id==111)peerShow();
  else if(id==112)ShellExecuteW(win,L"open",L"https://login.tailscale.com/admin/machines",NULL,NULL,SW_SHOWNORMAL);
  
+ else if(id==113||id==118||id==119||id==120)driver50(id);
+ else if(id>=121&&id<=123)action(id-120);
+ else if(id==124)action(10);
+ else if(id==125)action(11);
+ else if(id==126&&idle())DialogBoxW(GetModuleHandleW(NULL),MAKEINTRESOURCEW(700),win,portDlg50);
+ else if(id==127){
+  wchar_t path[MAX_PATH+80];swprintf(path,MAX_PATH+80,L"%ls\\README.txt",base);
+  if((INT_PTR)ShellExecuteW(win,L"open",path,NULL,base,SW_SHOWNORMAL)<=32)MessageBoxW(win,L"Не удалось открыть README.txt.",APP,MB_ICONWARNING);
+ }
+ else if(id==117)action(16);
+ else if(id>=114&&id<=116)capture50(id);
  else if(id==109)action(13);
- else if(id==106)zMenu();
+ else if(id>=1&&id<=12)zCommand50(id);
  else if(id==107){zStop();stopBridge();if(registering)stopAfter=1;if(activeUI)action(5);if(testing)cancel=1;}
  else if(id==108)SendMessageW(win,WM_CLOSE,0,0);
 
  else if(id>=1000&&id<1000+count&&!testing&&!fetching){if(activeUI)action(5);SendMessageW(profiles,LB_SETCURSEL,id-1000,0);action(4);}
  if(IsWindow(win))notifyTray(0);
 }
+
 
 
 

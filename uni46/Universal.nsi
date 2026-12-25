@@ -1,19 +1,20 @@
 ﻿Unicode true
 RequestExecutionLevel user
 ManifestDPIAware true
+ManifestSupportedOS all
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
-Name "Dimobox VPN 4.7"
-OutFile "..\..\outputs\Dimobox-VPN-4.7-Universal-Setup.exe"
-InstallDir "$LOCALAPPDATA\Dimobox VPN 4.7"
+Name "Dimobox VPN 5.0"
+OutFile "..\..\outputs\Dimobox-VPN-5.0-Universal-Setup.exe"
+InstallDir "$LOCALAPPDATA\Dimobox VPN 5.0"
 CRCCheck force
 SetCompressor /FINAL zlib
-BrandingText "Dimobox VPN   /   4.7"
-VIProductVersion "4.7.0.0"
+BrandingText "Dimobox VPN   /   5.0"
+VIProductVersion "5.0.0.0"
 VIAddVersionKey "ProductName" "Dimobox VPN"
-VIAddVersionKey "ProductVersion" "4.7"
-VIAddVersionKey "FileVersion" "4.7.0.0"
+VIAddVersionKey "ProductVersion" "5.0"
+VIAddVersionKey "FileVersion" "5.0.0.0"
 VIAddVersionKey "FileDescription" "Dimobox VPN Universal Setup"
 VIAddVersionKey "LegalCopyright" "Dimobox"
 Var OSLabel
@@ -32,12 +33,12 @@ Var Arch
 !define MUI_HEADERIMAGE_RIGHT
 !define MUI_HEADERIMAGE_BITMAP "..\setup43\banner.bmp"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "..\setup43\side.bmp"
-!define MUI_WELCOMEPAGE_TITLE "Dimobox VPN 4.7"
-!define MUI_WELCOMEPAGE_TEXT "Обнаружена $OSLabel ($CPU).$\r$\n$\r$\n$Info$\r$\n$\r$\nКлиент x86, Tailscale, OpenRad и Zapret XP. Установка в профиль пользователя. Сетевые настройки и автозапуск не меняются."
+!define MUI_WELCOMEPAGE_TITLE "Dimobox VPN 5.0"
+!define MUI_WELCOMEPAGE_TEXT "Обнаружена $OSLabel ($CPU).$\r$\n$\r$\n$Info$\r$\n$\r$\nКлиент x86 с записью экрана и меню драйверов. Установка в профиль пользователя. Сетевые настройки и автозапуск не меняются."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "Dimobox VPN установлен"
-!define MUI_FINISHPAGE_TEXT "$OSLabel ($CPU)$\r$\n$\r$\nДля туннеля нужен отдельный TAP с именем Dimobox и DHCP. Инструкция и установщик драйвера доступны в меню «Пуск». Для обычного прокси драйвер не нужен."
+!define MUI_FINISHPAGE_TEXT "$OSLabel ($CPU)$\r$\n$\r$\nДля туннеля на XP и новее нужен отдельный TAP с именем Dimobox и DHCP. Инструкция и установщик драйвера доступны в меню «Пуск». Для обычного прокси драйвер не нужен."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\DimoboxVPNClient.exe"
 !define MUI_FINISHPAGE_RUN_NOTCHECKED
 !define MUI_FINISHPAGE_RUN_TEXT "Открыть Dimobox VPN"
@@ -62,7 +63,14 @@ Function SelectPack
   Return
  ${EndIf}
  ${If} $Major == 5
-  ${If} $Minor == 1
+  ${If} $Minor == 0
+  ${AndIf} $Arch == 0
+    StrCpy $OSLabel "Windows 2000 (экспериментально)"
+    StrCpy $Family 1
+    StrCpy $Driver ""
+    StrCpy $Info "Экспериментальная сборка для SP4 x86. Встроенный SOCKS5 для части профилей. Ядро box, TG WS и WARP экспериментальные. OpenRad требует установленную Java 6 x86. Пакет TAP доступен только для ручной проверки."
+    Return
+  ${ElseIf} $Minor == 1
   ${AndIf} $Arch == 0
     StrCpy $OSLabel "Windows XP"
   ${ElseIf} $Minor == 2
@@ -83,7 +91,7 @@ Function SelectPack
     StrCpy $OSLabel "Windows 7"
     ${If} $Minor == 2
       StrCpy $OSLabel "Windows 8"
-    ${ElseIf} $Minor >= 3
+    ${ElseIf} $Minor == 3
       StrCpy $OSLabel "Windows 8.1"
     ${EndIf}
   ${EndIf}
@@ -98,6 +106,9 @@ Function SelectPack
  StrCpy $Info "Выбран TAP-Windows $Driver. Установщик драйвера запускается отдельно."
  ${If} $Family >= 3
   StrCpy $Info "$Info Дополнения для $CPU будут в папке Extras."
+  ${If} $Family == 4
+   StrCpy $Info "$Info Для $OSLabel выбраны обновлятор $CPU и OpenRad с Java 8u514."
+  ${EndIf}
  ${EndIf}
 FunctionEnd
 Function .onInit
@@ -105,10 +116,14 @@ Function .onInit
  System::Alloc 284
  Pop $0
  System::Call '*$0(i 284)'
- System::Call 'ntdll::RtlGetVersion(p r0)i.r1'
- ${If} $1 != 0
+ System::Call 'kernel32::GetVersionExW(p r0)i.r1'
+ ${If} $1 == 0
    System::Free $0
    Goto bad
+ ${EndIf}
+ System::Call '*$0(i,i .r1)'
+ ${If} $1 >= 6
+   System::Call 'ntdll::RtlGetVersion(p r0)i.r1'
  ${EndIf}
  System::Call '*$0(i,i .r1,i .r2,i .r3)'
  StrCpy $Major $1
@@ -117,7 +132,12 @@ Function .onInit
  IntOp $4 $0 + 282
  System::Call '*$4(&i1 .r1)'
  StrCpy $Kind $1
- System::Call 'kernel32::GetNativeSystemInfo(p r0)'
+ ${If} $Major == 5
+ ${AndIf} $Minor == 0
+   System::Call 'kernel32::GetSystemInfo(p r0)'
+ ${Else}
+   System::Call 'kernel32::GetNativeSystemInfo(p r0)'
+ ${EndIf}
  System::Call '*$0(&i2 .r1)'
  StrCpy $Arch $1
  System::Free $0
@@ -135,26 +155,63 @@ Function .onInit
   Quit
  ${EndIf}
  IfFileExists "$INSTDIR\*.*" 0 +4
- MessageBox MB_OK|MB_ICONEXCLAMATION "Папка $INSTDIR уже занята. Сначала сохраните свои файлы и удалите предыдущую установку 4.7." /SD IDOK
+ MessageBox MB_OK|MB_ICONEXCLAMATION "Папка $INSTDIR уже занята. Сначала сохраните свои файлы и удалите предыдущую установку 5.0." /SD IDOK
  SetErrorLevel 3
  Abort
  Return
  bad:
- MessageBox MB_OK|MB_ICONSTOP "Нужна настольная Windows XP, Vista, 7 или новее с процессором x86 или x64." /SD IDOK
+ MessageBox MB_OK|MB_ICONSTOP "Нужна настольная Windows 2000 SP4, XP, Vista, 7 или новее с процессором x86 или x64." /SD IDOK
  SetErrorLevel 2
  Abort
 FunctionEnd
 
-!define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DimoboxVPN47"
+!macro Associate50 protocol
+ WriteRegStr HKCU "Software\DimoboxVPN50\Capabilities\URLAssociations" "${protocol}" "DimoboxVPN50.Link"
+ ClearErrors
+ ReadRegStr $0 HKCR "${protocol}\shell\open\command" ""
+ ${If} ${Errors}
+   ClearErrors
+   ReadRegStr $0 HKCR "${protocol}" "URL Protocol"
+   ${If} ${Errors}
+     ClearErrors
+     ReadRegStr $0 HKCR "${protocol}" ""
+     ${If} ${Errors}
+       WriteRegStr HKCU "Software\Classes\${protocol}" "" "URL:Dimobox VPN"
+       WriteRegStr HKCU "Software\Classes\${protocol}" "URL Protocol" ""
+       WriteRegStr HKCU "Software\Classes\${protocol}\shell\open\command" "" '"$INSTDIR\DimoboxVPNClient.exe" --import "%1"'
+     ${EndIf}
+   ${EndIf}
+ ${EndIf}
+ ClearErrors
+!macroend
+!macro Remove50 protocol
+ ReadRegStr $0 HKCU "Software\Classes\${protocol}\shell\open\command" ""
+ ${If} $0 == '"$INSTDIR\DimoboxVPNClient.exe" --import "%1"'
+   DeleteRegValue HKCU "Software\Classes\${protocol}\shell\open\command" ""
+   DeleteRegKey /ifempty HKCU "Software\Classes\${protocol}\shell\open\command"
+   DeleteRegKey /ifempty HKCU "Software\Classes\${protocol}\shell\open"
+   DeleteRegKey /ifempty HKCU "Software\Classes\${protocol}\shell"
+   DeleteRegValue HKCU "Software\Classes\${protocol}" "URL Protocol"
+   DeleteRegValue HKCU "Software\Classes\${protocol}" ""
+   DeleteRegKey /ifempty HKCU "Software\Classes\${protocol}"
+ ${EndIf}
+!macroend
+!define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DimoboxVPN50"
 Section
  SetShellVarContext current
  SetOutPath "$INSTDIR"
  SetOverwrite off
- File "..\app47\*.exe"
+   File /x DimoboxDrivers.exe "..\app47\*.exe"
+ ${If} $Arch == 9
+   File /oname=DimoboxDrivers.exe "Drivers64.exe"
+ ${Else}
+   File "..\app47\DimoboxDrivers.exe"
+ ${EndIf}
  File "..\app47\LICENSE*.txt"
  File "..\app47\GPL-3.0.txt"
  File "..\app47\README.txt"
  File "..\app47\cacert.pem"
+ ${If} $Driver != ""
  File "..\app47\LanGateway.ps1"
  ${If} $Family == 1
    File /oname=TAP-Setup.exe "..\tap-legacy.exe"
@@ -173,6 +230,19 @@ Section
  ${Else}
    File /r "j292\*.*"
  ${EndIf}
+ ${Else}
+   SetOutPath "$INSTDIR\OpenRad"
+   File "rad50\RadTap.exe"
+   File "rad50\engine.jar"
+   File "rad50\kotlin.jar"
+   File "bridge\OPENRAD-LICENSE.txt"
+   File "KOTLIN-LICENSE.txt"
+   SetOutPath "$INSTDIR\TAP-2000"
+   File "tap50\OemWin2k.inf"
+   File "tap50\tap0901.cat"
+   File "tap50\tap0901.sys"
+   File "tap50\license.txt"
+ ${EndIf}
  ${If} $Family >= 3
    ${If} $CPU == "x64"
     !include "extra.nsh"
@@ -181,25 +251,75 @@ Section
    ${EndIf}
  ${EndIf}
  SetOutPath "$INSTDIR"
+ WriteRegStr HKCU "Software\Classes\DimoboxVPN50.Link" "" "URL:Dimobox VPN"
+ WriteRegStr HKCU "Software\Classes\DimoboxVPN50.Link" "URL Protocol" ""
+ WriteRegStr HKCU "Software\Classes\DimoboxVPN50.Link\shell\open\command" "" '"$INSTDIR\DimoboxVPNClient.exe" --import "%1"'
+ WriteRegStr HKCU "Software\DimoboxVPN50\Capabilities" "ApplicationName" "Dimobox VPN"
+ WriteRegStr HKCU "Software\DimoboxVPN50\Capabilities" "ApplicationDescription" "Импорт подписок и профилей VPN"
+ WriteRegStr HKCU "Software\RegisteredApplications" "Dimobox VPN 5.0" "Software\DimoboxVPN50\Capabilities"
+ !insertmacro Associate50 dimobox
+ !insertmacro Associate50 happ
+ !insertmacro Associate50 incy
+ !insertmacro Associate50 v2raytun
+ !insertmacro Associate50 v2rayng
+ !insertmacro Associate50 streisand
+ !insertmacro Associate50 quattro
+ !insertmacro Associate50 quattrovpn
+ !insertmacro Associate50 hiddify
+ !insertmacro Associate50 vless
+ !insertmacro Associate50 vmess
+ !insertmacro Associate50 trojan
+ !insertmacro Associate50 ss
+ !insertmacro Associate50 anytls
+ !insertmacro Associate50 tuic
+ !insertmacro Associate50 hy2
+ !insertmacro Associate50 hysteria2
  WriteUninstaller "$INSTDIR\Uninstall.exe"
- WriteRegStr HKCU "${KEY}" "DisplayName" "Dimobox VPN 4.7 ($OSLabel $CPU)"
- WriteRegStr HKCU "${KEY}" "DisplayVersion" "4.7"
+ WriteRegStr HKCU "${KEY}" "DisplayName" "Dimobox VPN 5.0 ($OSLabel $CPU)"
+ WriteRegStr HKCU "${KEY}" "DisplayVersion" "5.0"
  WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\DimoboxVPNClient.exe"
  WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
  WriteRegStr HKCU "${KEY}" "CPU" "$CPU"
  WriteRegStr HKCU "${KEY}" "Family" "$Family"
- CreateDirectory "$SMPROGRAMS\Dimobox VPN 4.7"
- CreateShortcut "$DESKTOP\Dimobox VPN 4.7.lnk" "$INSTDIR\DimoboxVPNClient.exe"
- CreateShortcut "$SMPROGRAMS\Dimobox VPN 4.7\Dimobox VPN.lnk" "$INSTDIR\DimoboxVPNClient.exe"
- CreateShortcut "$SMPROGRAMS\Dimobox VPN 4.7\TAP-Windows $Driver.lnk" "$INSTDIR\TAP-Setup.exe"
- CreateShortcut "$SMPROGRAMS\Dimobox VPN 4.7\Инструкция.lnk" "$INSTDIR\README.txt"
- CreateShortcut "$SMPROGRAMS\Dimobox VPN 4.7\Удалить.lnk" "$INSTDIR\Uninstall.exe"
+ CreateDirectory "$SMPROGRAMS\Dimobox VPN 5.0"
+ CreateShortcut "$DESKTOP\Dimobox VPN 5.0.lnk" "$INSTDIR\DimoboxVPNClient.exe"
+ CreateShortcut "$SMPROGRAMS\Dimobox VPN 5.0\Dimobox VPN.lnk" "$INSTDIR\DimoboxVPNClient.exe"
+ ${If} $Driver != ""
+ CreateShortcut "$SMPROGRAMS\Dimobox VPN 5.0\TAP-Windows $Driver.lnk" "$INSTDIR\TAP-Setup.exe"
+ ${EndIf}
+
+ CreateShortcut "$SMPROGRAMS\Dimobox VPN 5.0\Инструкция.lnk" "$INSTDIR\README.txt"
+ CreateShortcut "$SMPROGRAMS\Dimobox VPN 5.0\Удалить.lnk" "$INSTDIR\Uninstall.exe"
  ${If} $Family >= 3
-   CreateShortcut "$SMPROGRAMS\Dimobox VPN 4.7\Дополнения.lnk" "$INSTDIR\Extras"
+   CreateShortcut "$SMPROGRAMS\Dimobox VPN 5.0\Дополнения.lnk" "$INSTDIR\Extras"
  ${EndIf}
 SectionEnd
 Section "Uninstall"
+ !insertmacro Remove50 dimobox
+ !insertmacro Remove50 happ
+ !insertmacro Remove50 incy
+ !insertmacro Remove50 v2raytun
+ !insertmacro Remove50 v2rayng
+ !insertmacro Remove50 streisand
+ !insertmacro Remove50 quattro
+ !insertmacro Remove50 quattrovpn
+ !insertmacro Remove50 hiddify
+ !insertmacro Remove50 vless
+ !insertmacro Remove50 vmess
+ !insertmacro Remove50 trojan
+ !insertmacro Remove50 ss
+ !insertmacro Remove50 anytls
+ !insertmacro Remove50 tuic
+ !insertmacro Remove50 hy2
+ !insertmacro Remove50 hysteria2
+ ReadRegStr $0 HKCU "Software\Classes\DimoboxVPN50.Link\shell\open\command" ""
+ ${If} $0 == '"$INSTDIR\DimoboxVPNClient.exe" --import "%1"'
+   DeleteRegKey HKCU "Software\Classes\DimoboxVPN50.Link"
+   DeleteRegValue HKCU "Software\RegisteredApplications" "Dimobox VPN 5.0"
+   DeleteRegKey HKCU "Software\DimoboxVPN50\Capabilities"
+   DeleteRegKey /ifempty HKCU "Software\DimoboxVPN50"
+ ${EndIf}
  SetShellVarContext current
  ReadRegStr $CPU HKCU "${KEY}" "CPU"
  ReadRegStr $Family HKCU "${KEY}" "Family"
@@ -210,21 +330,38 @@ Section "Uninstall"
     !include "..\setup43\remove-x86.nsh"
    ${EndIf}
  ${EndIf}
+ Delete "$INSTDIR\TAP-2000\OemWin2k.inf"
+ Delete "$INSTDIR\TAP-2000\tap0901.cat"
+ Delete "$INSTDIR\TAP-2000\tap0901.sys"
+ Delete "$INSTDIR\TAP-2000\license.txt"
+ RMDir "$INSTDIR\TAP-2000"
  !include "remove47.nsh"
- Delete "$DESKTOP\Dimobox VPN 4.7.lnk"
- Delete "$SMPROGRAMS\Dimobox VPN 4.7\Dimobox VPN.lnk"
- Delete "$SMPROGRAMS\Dimobox VPN 4.7\TAP-Windows 9.9.2_3.lnk"
- Delete "$SMPROGRAMS\Dimobox VPN 4.7\TAP-Windows 9.21.2.lnk"
- Delete "$SMPROGRAMS\Dimobox VPN 4.7\Инструкция.lnk"
- Delete "$SMPROGRAMS\Dimobox VPN 4.7\Удалить.lnk"
- Delete "$SMPROGRAMS\Dimobox VPN 4.7\Дополнения.lnk"
- RMDir "$SMPROGRAMS\Dimobox VPN 4.7"
+ Delete "$INSTDIR\DimoboxDrivers.exe"
+ Delete "$SMPROGRAMS\Dimobox VPN 5.0\Обновить все драйверы.lnk"
+ Delete "$DESKTOP\Dimobox VPN 5.0.lnk"
+ Delete "$SMPROGRAMS\Dimobox VPN 5.0\Dimobox VPN.lnk"
+ Delete "$SMPROGRAMS\Dimobox VPN 5.0\TAP-Windows 9.9.2_3.lnk"
+ Delete "$SMPROGRAMS\Dimobox VPN 5.0\TAP-Windows 9.21.2.lnk"
+ Delete "$SMPROGRAMS\Dimobox VPN 5.0\Инструкция.lnk"
+ Delete "$SMPROGRAMS\Dimobox VPN 5.0\Удалить.lnk"
+ Delete "$SMPROGRAMS\Dimobox VPN 5.0\Дополнения.lnk"
+ RMDir "$SMPROGRAMS\Dimobox VPN 5.0"
  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "DimoboxZapretXP46"
  StrCmp $0 '"$INSTDIR\DimoboxVPNClient.exe" --zap-start' 0 +2
+ DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "DimoboxZapretXP46"
+ StrCpy $1 '"$INSTDIR\DimoboxVPNClient.exe" --startup '
+ StrLen $2 $1
+ StrCpy $3 $0 $2
+ StrCmp $3 $1 0 +2
  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "DimoboxZapretXP46"
  DeleteRegKey HKCU "${KEY}"
  Delete "$INSTDIR\Uninstall.exe"
  RMDir "$INSTDIR"
 SectionEnd
+
+
+
+
+
 
 

@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 )
 
 const classID = "{4D36E972-E325-11CE-BFC1-08002BE10318}"
@@ -114,6 +115,16 @@ func New(options Options) (WinTun, error) {
 		return nil, e
 	}
 	fd, e := windows.CreateFile(name, windows.GENERIC_READ|windows.GENERIC_WRITE, 0, nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_SYSTEM|windows.FILE_FLAG_OVERLAPPED, 0)
+	// NT 5.0 may publish the TAP symbolic link without the Global prefix.
+	if e == windows.ERROR_FILE_NOT_FOUND || e == windows.ERROR_PATH_NOT_FOUND {
+		if v, err := syscall.GetVersion(); err == nil && v&0xffff == 5 {
+			local, err := windows.UTF16PtrFromString(strings.Replace(path, "\\Global\\", "\\", 1))
+			if err != nil {
+				return nil, err
+			}
+			fd, e = windows.CreateFile(local, windows.GENERIC_READ|windows.GENERIC_WRITE, 0, nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_SYSTEM|windows.FILE_FLAG_OVERLAPPED, 0)
+		}
+	}
 	if e != nil {
 		return nil, e
 	}

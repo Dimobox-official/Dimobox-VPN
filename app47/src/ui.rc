@@ -18,3 +18,32 @@ BEGIN
  PUSHBUTTON "Отмена",IDCANCEL,177,169,67,17
 END
 
+500 DIALOGEX 0,0,290,220
+STYLE DS_CENTER | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Dimobox   /   Настройки автозапуска"
+FONT 9, "Tahoma"
+BEGIN
+ LTEXT "При входе текущего пользователя в Windows", -1,12,9,270,14
+ AUTOCHECKBOX "Открывать Dimobox VPN",501,12,26,267,14
+ AUTOCHECKBOX "Zapret XP",502,12,43,267,14
+ AUTOCHECKBOX "Telegram WS Proxy",503,12,60,267,14
+ AUTOCHECKBOX "Открывать OpenRad",504,12,77,267,14
+ AUTOCHECKBOX "Открывать панель хостинга",505,12,94,267,14
+ AUTOCHECKBOX "Искать обновления драйверов без установки",506,12,111,267,14
+ AUTOCHECKBOX "Открывать запрос подключения Tailscale",507,12,128,267,14
+ AUTOCHECKBOX "Сворачивать клиент в трей при запуске",508,12,145,267,14
+ LTEXT "Любой выбранный модуль запускает и клиент. Для отключения автозапуска снимите все галочки.",-1,12,163,265,28
+ DEFPUSHBUTTON "Сохранить",IDOK,120,194,78,18
+ PUSHBUTTON "Отмена",IDCANCEL,204,194,74,18
+END
+700 DIALOGEX 0,0,219,83
+STYLE DS_CENTER | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Dimobox   /   Локальный порт"
+FONT 9, "Tahoma"
+BEGIN
+ LTEXT "Порт прокси на 127.0.0.1 (1–65535)",-1,12,8,198,13
+ EDITTEXT 701,12,24,195,17,ES_NUMBER | ES_AUTOHSCROLL | WS_TABSTOP | WS_BORDER
+ DEFPUSHBUTTON "Применить",IDOK,57,54,76,19
+ PUSHBUTTON "Отмена",IDCANCEL,140,54,67,19
+END
+#include "compat.rc"

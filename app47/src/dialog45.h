@@ -16,7 +16,7 @@ static INT_PTR CALLBACK routeDlg(HWND h,UINT msg,WPARAM wp,LPARAM lp){
  EndDialog(h,1);return TRUE;
 }
 static int start45(Profile*p,int port){
- if(!tapMode)return boxstart(p,port,0);
+ if(!tapMode)return external(p)?boxstart(p,port,0):launch(p,port);
  if(p->proto==TS){say(L"Для Tailscale выберите локальный прокси.");return 0;}
  memset(&tapRoute,0,sizeof tapRoute);
  if(tapMode==1&&!subnet45(tapText,&tapRoute.dwForwardDest,&tapRoute.dwForwardMask))return 0;

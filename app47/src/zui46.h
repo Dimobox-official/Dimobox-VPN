@@ -10,23 +10,36 @@ static DWORD prefRead46(void){
  }
  return value;
 }
-static int auto46(int set){
+static int startFlags50(int set){
  wchar_t cmd[MAX_PATH+60],file[MAX_PATH],value[MAX_PATH+60]={0};
  DWORD n=sizeof value,type=0,len=GetModuleFileNameW(NULL,file,MAX_PATH);
  if(!len||len>=MAX_PATH)return 0;
- swprintf(cmd,MAX_PATH+60,L"\"%ls\" --zap-start",file);
  HKEY k;
  if(set<0){
   if(RegOpenKeyExW(HKEY_CURRENT_USER,run46,0,KEY_QUERY_VALUE,&k))return 0;
-  int ok=!RegQueryValueExW(k,L"DimoboxZapretXP46",NULL,&type,(BYTE*)value,&n)&&type==REG_SZ&&n<sizeof value&&!lstrcmpiW(cmd,value);
-  RegCloseKey(k);return ok;
+  LONG rc=RegQueryValueExW(k,L"DimoboxZapretXP46",NULL,&type,(BYTE*)value,&n);
+  RegCloseKey(k);if(rc||type!=REG_SZ||n>=sizeof value)return 0;
+  swprintf(cmd,MAX_PATH+60,L"\"%ls\" --zap-start",file);
+  if(!lstrcmpiW(cmd,value))return 131;
+  swprintf(cmd,MAX_PATH+60,L"\"%ls\" --startup ",file);
+  size_t l=wcslen(cmd);
+  if(_wcsnicmp(cmd,value,l)||wcslen(value)!=l+3)return 0;
+  for(int i=0;i<3;i++)if(value[l+i]<'0'||value[l+i]>'9')return 0;
+  int flags=_wtoi(value+l);return flags<=255?flags:0;
  }
- if(RegCreateKeyExW(HKEY_CURRENT_USER,run46,0,NULL,0,KEY_SET_VALUE,NULL,&k,NULL))return 0;
+ if(!(set&127))set=0;
+ if(!set&&!startFlags50(-1))return 1;
+ swprintf(cmd,MAX_PATH+60,L"\"%ls\" --startup %03d",file,set);
+ if(wcslen(cmd)>=260||RegCreateKeyExW(HKEY_CURRENT_USER,run46,0,NULL,0,KEY_SET_VALUE,NULL,&k,NULL))return 0;
  LONG rc=set?RegSetValueExW(k,L"DimoboxZapretXP46",0,REG_SZ,(BYTE*)cmd,(wcslen(cmd)+1)*sizeof(wchar_t)):RegDeleteValueW(k,L"DimoboxZapretXP46");
  RegCloseKey(k);return !rc;
 }
+static int auto46(int set){
+ int f=startFlags50(-1);
+ return set<0?!!(f&2):startFlags50(set?(f?f|2:130):f&~2);
+}
 static void zStop(void){
- if(zJob){CloseHandle(zJob);zJob=NULL;}
+ if(zJob){if(legacy50())TerminateJobObject(zJob,0);CloseHandle(zJob);zJob=NULL;}
  if(zProc){WaitForSingleObject(zProc,1200);CloseHandle(zProc);zProc=NULL;}
  zRunning=0;
 }
@@ -37,7 +50,7 @@ static int zLaunch(void){
  STARTUPINFOW si={0};PROCESS_INFORMATION pi={0};si.cb=sizeof si;
  JOBOBJECT_EXTENDED_LIMIT_INFORMATION lim={0};lim.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
  zJob=CreateJobObjectW(NULL,NULL);
- if(!zJob||!SetInformationJobObject(zJob,JobObjectExtendedLimitInformation,&lim,sizeof lim)||
+ if(!zJob||(!legacy50()&&!SetInformationJobObject(zJob,JobObjectExtendedLimitInformation,&lim,sizeof lim))||
  !CreateProcessW(file,cmd,NULL,NULL,FALSE,CREATE_NO_WINDOW|CREATE_SUSPENDED,NULL,base,&si,&pi)){zStop();return 0;}
  zProc=pi.hProcess;
  int ok=AssignProcessToJobObject(zJob,zProc)&&ResumeThread(pi.hThread)!=(DWORD)-1;
@@ -75,7 +88,7 @@ static void zReport(int multi){
  say(L"Проверка Zapret XP завершена.");MessageBoxW(win,report,L"Zapret XP   /   Проверка HTTPS",MB_OK);
 }
 
-static void zMenu(void){
+static HMENU zBuild50(void){
  HMENU m=CreatePopupMenu();int automatic=auto46(-1);
  AppendMenuW(m,MF_STRING|(zTesting?MF_GRAYED:0),1,zRunning?L"Остановить Zapret XP":L"Запустить Zapret XP");
  AppendMenuW(m,MF_STRING|(zTesting||zRunning!=2?MF_GRAYED:0),2,zTesting?L"Тест выполняется…":L"Тест YouTube и Discord…");
@@ -86,8 +99,10 @@ static void zMenu(void){
  AppendMenuW(m,MF_SEPARATOR,0,NULL);
  AppendMenuW(m,MF_STRING|(automatic?MF_CHECKED:0),3,L"Автозапуск при входе в Windows");
  AppendMenuW(m,MF_STRING,4,L"Настройка приложений…");
- POINT p;GetCursorPos(&p);SetForegroundWindow(win);
- int id=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,win,NULL);DestroyMenu(m);
+ return m;
+}
+static void zCommand50(int id){
+ int automatic=auto46(-1);
  if(!id)return;
  if(id==1){if(zRunning){zStop();say(L"Zapret XP остановлен.");}else say(zLaunch()?L"Запуск Zapret XP…":L"Не удалось запустить Zapret XP. Проверьте порт 10809.");}
  if(id==5&&zTesting){zCancel=1;say(L"Завершаю текущий запрос…");return;}
@@ -108,4 +123,8 @@ static void zMenu(void){
   if(was&&!zLaunch())say(L"Ошибка перезапуска Zapret XP.");else say(saved?L"Режим Zapret XP сохранён.":L"Режим выбран до выхода из программы.");
  }
 }
-
+static void zMenu(void){
+ HMENU m=zBuild50();POINT p;GetCursorPos(&p);SetForegroundWindow(win);
+ int id=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,win,NULL);
+ DestroyMenu(m);zCommand50(id);
+}

@@ -11,10 +11,10 @@ static int tsRunning(void){
  int ok=WaitForSingleObject(h,0)==WAIT_OBJECT_0;CloseHandle(h);return ok;
 }
 static void boxstop(void){if(peerRead){CloseHandle(peerRead);peerRead=NULL;peerReset();}tsOnline=0;tapOff();
- if(job){CloseHandle(job);job=NULL;}
+ if(job){if(legacy50())TerminateJobObject(job,0);CloseHandle(job);job=NULL;}
  if(box){if(WaitForSingleObject(box,500)==WAIT_TIMEOUT)TerminateProcess(box,1);WaitForSingleObject(box,1000);CloseHandle(box);box=NULL;}
 }
-static int external(Profile*p){return 1;}
+static int external(Profile*p){return !(legacy50()&&p->proto<=SS&&!p->grpc&&!p->vision&&!p->reality);}
 static int jsonstr(char*d,const char*s){
  while(*s){if((unsigned char)*s<32)return 0;if(*s=='"'||*s=='\\')*d++='\\';*d++=*s++;}*d=0;return 1;
 }
@@ -57,7 +57,7 @@ static int boxstart(Profile*p,int port,int check){
   si.hStdOutput=peerWrite;
  }
  job=CreateJobObjectW(NULL,NULL);lim.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
- if(!job||!SetInformationJobObject(job,JobObjectExtendedLimitInformation,&lim,sizeof lim))goto done;
+ if(!job||(!legacy50()&&!SetInformationJobObject(job,JobObjectExtendedLimitInformation,&lim,sizeof lim)))goto done;
  if(peerWrite&&!SetEnvironmentVariableW(L"DIMOBOX_TS_PEERS",L"1"))goto done;
  BOOL launched=CreateProcessW(file,cmd,NULL,NULL,TRUE,CREATE_NO_WINDOW|CREATE_SUSPENDED,NULL,dir,&si,&pi);
  if(peerWrite)SetEnvironmentVariableW(L"DIMOBOX_TS_PEERS",NULL);

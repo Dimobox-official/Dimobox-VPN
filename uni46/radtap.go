@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"unsafe"
 )
 
@@ -113,6 +114,16 @@ func New(ip net.IP) (*NativeTun, error) {
 		return nil, e
 	}
 	fd, e := windows.CreateFile(name, windows.GENERIC_READ|windows.GENERIC_WRITE, 0, nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_SYSTEM|windows.FILE_FLAG_OVERLAPPED, 0)
+	// NT 5.0 may publish the TAP symbolic link without the Global prefix.
+	if e == windows.ERROR_FILE_NOT_FOUND || e == windows.ERROR_PATH_NOT_FOUND {
+		if v, err := syscall.GetVersion(); err == nil && v&0xffff == 5 {
+			local, err := windows.UTF16PtrFromString(strings.Replace(path, "\\Global\\", "\\", 1))
+			if err != nil {
+				return nil, err
+			}
+			fd, e = windows.CreateFile(local, windows.GENERIC_READ|windows.GENERIC_WRITE, 0, nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_SYSTEM|windows.FILE_FLAG_OVERLAPPED, 0)
+		}
+	}
 	if e != nil {
 		return nil, e
 	}
@@ -153,6 +164,31 @@ func (t *NativeTun) Close() error {
 	return windows.CloseHandle(t.fd)
 }
 func main() {
+	if len(os.Args) == 3 && os.Args[1] == "commit" {
+		name := os.Args[2]
+		dir := os.Getenv("APPDATA")
+		if dir == "" || !strings.HasPrefix(name, "rad") || !strings.HasSuffix(name, ".tmp") || len(name) < 8 || len(name) > 30 {
+			os.Exit(2)
+		}
+		for _, c := range name[3 : len(name)-4] {
+			if c < '0' || c > '9' {
+				os.Exit(2)
+			}
+		}
+		dir += "\\Dimobox\\OpenRad\\"
+		from, e := windows.UTF16PtrFromString(dir + name)
+		if e != nil {
+			os.Exit(2)
+		}
+		to, e := windows.UTF16PtrFromString(dir + "identity.bin")
+		if e != nil {
+			os.Exit(2)
+		}
+		if windows.MoveFileEx(from, to, windows.MOVEFILE_REPLACE_EXISTING|windows.MOVEFILE_WRITE_THROUGH) != nil {
+			os.Exit(4)
+		}
+		return
+	}
 	if len(os.Args) != 2 {
 		os.Exit(2)
 	}
@@ -164,7 +200,8 @@ func main() {
 		in := windows.DataBlob{Size: uint32(len(b)), Data: &b[0]}
 		var out windows.DataBlob
 		if os.Args[1] == "seal" {
-			e = windows.CryptProtectData(&in, nil, nil, 0, nil, 1, &out)
+			description, _ := windows.UTF16PtrFromString("Dimobox OpenRad")
+			e = windows.CryptProtectData(&in, description, nil, 0, nil, 1, &out)
 		} else {
 			e = windows.CryptUnprotectData(&in, nil, nil, 0, nil, 1, &out)
 		}
