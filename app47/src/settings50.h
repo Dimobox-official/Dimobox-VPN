@@ -47,7 +47,7 @@ static int startup50(const char*args){
  int f=EQ(args,"--zap-start")?131:!strncmp(args,"--startup ",10)?startFlags50(-1):0;
  if(!f)return 0;
  int hide=!!(f&128);
- if((f&2)&&!zLaunch()){say(L"Не удалось запустить Zapret XP.");hide=0;}
+ if((f&2)&&!zLaunch()){say(L"Не удалось запустить Zapret.");hide=0;}
  if((f&4)&&!startBridge()){say(L"Не удалось запустить Telegram WS.");hide=0;}
  if(f&8)extra(13);
  if(f&16)extra(10);

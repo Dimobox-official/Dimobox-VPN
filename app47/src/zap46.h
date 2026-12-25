@@ -103,6 +103,13 @@ static TLS*zLocalPair(void){
  closesocket(fd);return t;
 }
 static int zProbe(const char*host,int http,int pair){
+ if(pair==2){
+  TLS*t=openlink(host,443,host);if(!t)return 0;
+  unsigned char request[320],response[12];
+  int n=snprintf((char*)request,sizeof request,"HEAD / HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n",host);
+  int code=tlswrite(t,request,n)&&tread(t,response,12)&&!memcmp(response,"HTTP/",5)?(response[9]-48)*100+(response[10]-48)*10+response[11]-48:0;
+  drop(t);return code;
+ }
  TLS*t=pair?zLocalPair():openlink("127.0.0.1",10809,NULL);if(!t)return 0;
  unsigned char buf[300]={5,1,0,3},resp[12];int n=strlen(host);
  buf[4]=n;memcpy(buf+5,host,n);buf[n+5]=1;buf[n+6]=187;

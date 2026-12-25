@@ -25,7 +25,7 @@ FONT 9, "Tahoma"
 BEGIN
  LTEXT "При входе текущего пользователя в Windows", -1,12,9,270,14
  AUTOCHECKBOX "Открывать Dimobox VPN",501,12,26,267,14
- AUTOCHECKBOX "Zapret XP",502,12,43,267,14
+ AUTOCHECKBOX "Zapret (выбранный режим)",502,12,43,267,14
  AUTOCHECKBOX "Telegram WS Proxy",503,12,60,267,14
  AUTOCHECKBOX "Открывать OpenRad",504,12,77,267,14
  AUTOCHECKBOX "Открывать панель хостинга",505,12,94,267,14
