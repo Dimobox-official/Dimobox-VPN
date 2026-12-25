@@ -17,6 +17,7 @@ import (
 )
 
 type chat struct {
+	channel   bool
 	last      string
 	emoji     int64
 	photo     int64
@@ -53,6 +54,9 @@ func dialogs(ctx context.Context, a *tg.Client) ([]chat, error) {
 			if name == "" {
 				name = "@" + u.Username
 			}
+			if u.Bot {
+				name += " • бот"
+			}
 			if u.Premium {
 				name += " ★"
 			}
@@ -81,7 +85,11 @@ func dialogs(ctx context.Context, a *tg.Client) ([]chat, error) {
 			}
 			groups[g.ID] = c
 		case *tg.Channel:
-			c := chat{name: g.Title, peer: &tg.InputPeerChannel{ChannelID: g.ID, AccessHash: g.AccessHash}, protected: g.Noforwards}
+			title := g.Title + " • группа"
+			if g.Broadcast {
+				title = g.Title + " • канал"
+			}
+			c := chat{channel: true, name: title, peer: &tg.InputPeerChannel{ChannelID: g.ID, AccessHash: g.AccessHash}, protected: g.Noforwards}
 			if p, ok := g.Photo.(*tg.ChatPhoto); ok {
 				c.photo = p.PhotoID
 			}

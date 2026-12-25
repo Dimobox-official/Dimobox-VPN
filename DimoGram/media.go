@@ -73,6 +73,13 @@ func more() {
 	if selected >= 0 {
 		names = append(names, "Наборы стикеров…", "Наборы эмодзи…", "Сообщение • ответ, реакция, эмодзи…", map[bool]string{true: "Показывать пузырьки", false: "Текстовый режим"}[textView])
 	}
+	base := len(names)
+	if selected >= 0 {
+		names = append(names, "О чате • участники и команды бота", "История аватарок…")
+		if channelOpen {
+			names = append(names, "Подписаться или вступить…", "Отписаться или выйти…")
+		}
+	}
 	names = append(names, "Открыть ссылку из строки поиска…")
 	idx := popup(names)
 	if idx == len(names)-1 {
@@ -83,6 +90,17 @@ func more() {
 			return
 		}
 		queue("link", s, 0)
+		return
+	}
+	if idx >= base && idx < len(names)-1 {
+		k := []string{"about", "album", "join", "leave"}[idx-base]
+		if k == "join" && !ask("Вступить или подписаться на «"+titles[selected]+"»?") {
+			return
+		}
+		if k == "leave" && !ask("Выйти из «"+titles[selected]+"»? Доступ к закрытому чату может быть потерян.") {
+			return
+		}
+		queue(k, "", selected)
 		return
 	}
 	mediaAction(idx)

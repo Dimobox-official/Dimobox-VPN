@@ -24,6 +24,7 @@ type command struct {
 	index      int
 }
 type result struct {
+	channel    bool
 	qr         *qr.Code
 	expires    time.Time
 	snippets   []string
@@ -42,7 +43,7 @@ type result struct {
 var commands = make(chan command, 1)
 
 func connect(ctx context.Context, id int, hash, phone, server string) {
-	opt := telegram.Options{NoUpdates: true, Device: telegram.DeviceConfig{DeviceModel: "PC", SystemVersion: "Windows", AppVersion: "DimoGram 0.4.1"}}
+	opt := telegram.Options{NoUpdates: true, Device: telegram.DeviceConfig{DeviceModel: "PC", SystemVersion: "Windows", AppVersion: "DimoGram 0.4.2"}}
 	if server != "" {
 		d, e := proxy.SOCKS5("tcp", server, nil, &net.Dialer{Timeout: 12 * time.Second})
 		if e != nil {
@@ -76,6 +77,7 @@ func connect(ctx context.Context, id int, hash, phone, server string) {
 			_, _ = a.AuthLogOut(c)
 		}()
 		var list []chat
+		var photos []attachment
 		var files []attachment
 		var picks []pick
 		var packs []tg.StickerSet
@@ -87,6 +89,22 @@ func connect(ctx context.Context, id int, hash, phone, server string) {
 			c, cancel := context.WithTimeout(ctx, duration(q.kind))
 			var out result
 			switch q.kind {
+			case "about", "join", "leave", "album":
+				if q.index < 0 || q.index >= len(list) {
+					out.kind = "notice"
+					out.text = "Выберите чат."
+					break
+				}
+				if q.kind == "album" {
+					photos, e = album(c, a, list[q.index])
+					out.kind = "album"
+					for _, p := range photos {
+						out.titles = append(out.titles, p.label)
+					}
+				} else {
+					out.kind = "notice"
+					out.text, e = details(c, a, list[q.index], q.kind)
+				}
 			case "link":
 				var v chat
 				v, out.text, e = resolvePublic(c, a, q.text)
@@ -255,15 +273,19 @@ func connect(ctx context.Context, id int, hash, phone, server string) {
 				if !ok {
 					out.text = "Статус не изменён."
 				}
-			case "play":
-				if q.index < 0 || q.index >= len(files) {
+			case "play", "photoPlay":
+				items := files
+				if q.kind == "photoPlay" {
+					items = photos
+				}
+				if q.index < 0 || q.index >= len(items) {
 					cancel()
 					return fmt.Errorf("media")
 				}
 				var dir string
 				dir, e = os.MkdirTemp("", "DimoGram-")
 				if e == nil {
-					x := files[q.index]
+					x := items[q.index]
 					p := &playback{kind: x.kind, file: filepath.Join(dir, "input.bin")}
 					e = save(c, a, x, p.file)
 					if e == nil {
@@ -340,6 +362,7 @@ func connect(ctx context.Context, id int, hash, phone, server string) {
 				if e == nil {
 					out.kind = q.kind
 					out.text, e = history(c, a, dest, &out.files, &out.messages)
+					out.channel = dest.channel
 					out.sub = dest.status
 					if dest.emoji != 0 {
 						out.sub = "✦ " + out.sub

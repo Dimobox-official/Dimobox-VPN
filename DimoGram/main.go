@@ -65,6 +65,7 @@ var events = make(chan result, 8)
 func post(r result) { events <- r; call("PostMessageW", h, 0x8001, 0, 0) }
 
 var stage, server string
+var channelOpen bool
 var titles, snippets []string
 var indices []int
 var selected = -1
@@ -165,6 +166,13 @@ func handle(r result) {
 	case "confirm":
 		set(102, "   DimoGram")
 		confirmItem(r)
+	case "album":
+		set(102, chatTitle)
+		if len(r.titles) == 0 {
+			notify("Нет доступных аватарок.")
+		} else if i := popup(r.titles); i >= 0 {
+			queue("photoPlay", "", i)
+		}
 	case "player":
 		mediaDialog(r.play)
 		os.RemoveAll(r.dir)
@@ -263,6 +271,7 @@ func handle(r result) {
 	case "saved":
 		set(102, "   Файл сохранён")
 	case "read", "send", "file", "voice", "round", "emojiSend", "stickerSend", "reply", "react":
+		channelOpen = r.channel
 		messageRefs = r.messages
 		if len(r.messages) > 0 && selected >= 0 && selected < len(snippets) {
 			z := r.messages[len(r.messages)-1]

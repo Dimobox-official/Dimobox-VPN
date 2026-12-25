@@ -67,7 +67,7 @@ func resolvePublic(ctx context.Context, a *tg.Client, s string) (chat, string, e
 	case *tg.PeerChannel:
 		for _, v := range r.Chats {
 			if c, ok := v.(*tg.Channel); ok && c.ID == p.ChannelID {
-				return chat{name: c.Title, protected: c.Noforwards, peer: &tg.InputPeerChannel{ChannelID: c.ID, AccessHash: c.AccessHash}}, "", nil
+				return chat{channel: true, name: c.Title, protected: c.Noforwards, peer: &tg.InputPeerChannel{ChannelID: c.ID, AccessHash: c.AccessHash}}, "", nil
 			}
 		}
 	}

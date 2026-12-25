@@ -24,6 +24,7 @@ type request struct {
 	ID, Index        int
 }
 type event struct {
+	Channel    bool
 	Kind, Text string
 	Items      []string
 	IDs        []int
@@ -64,7 +65,7 @@ func main() {
 		emit(event{Kind: "fail", Text: "Проверьте API ID и API hash"})
 		return
 	}
-	opt := telegram.Options{NoUpdates: true, Device: telegram.DeviceConfig{DeviceModel: "Android", SystemVersion: "Android", AppVersion: "DimoGram 0.4"}}
+	opt := telegram.Options{NoUpdates: true, Device: telegram.DeviceConfig{DeviceModel: "Android", SystemVersion: "Android", AppVersion: "DimoGram 0.4.2"}}
 	var ch <-chan struct{}
 	if start.Text == "" {
 		ch = access.Options(&opt)
@@ -130,6 +131,7 @@ func main() {
 }
 
 type mobileSession struct {
+	photos    []attachment
 	chats     []chat
 	selected  int
 	picks     []pick
@@ -261,11 +263,26 @@ func (m *mobileSession) run(ctx context.Context, a *tg.Client, q request) (event
 		req := &tg.MessagesSendReactionRequest{Peer: dest.peer, MsgID: m.reactions.msg}
 		req.SetReaction(r)
 		_, e = a.MessagesSendReaction(ctx, req)
-	case "open":
-		if q.Index < 0 || q.Index >= len(m.files) {
+	case "about", "join", "leave":
+		out.Kind = "info"
+		out.Text, e = details(ctx, a, dest, q.Kind)
+		return out, e
+	case "album":
+		m.photos, e = album(ctx, a, dest)
+		out.Kind = "album"
+		for _, p := range m.photos {
+			out.Items = append(out.Items, p.label)
+		}
+		return out, e
+	case "open", "photoPlay":
+		items := m.files
+		if q.Kind == "photoPlay" {
+			items = m.photos
+		}
+		if q.Index < 0 || q.Index >= len(items) {
 			return out, invalid
 		}
-		f := m.files[q.Index]
+		f := items[q.Index]
 		path := "received.dat"
 		os.Remove(path)
 		e = save(ctx, a, f, path)
@@ -288,6 +305,7 @@ func (m *mobileSession) run(ctx context.Context, a *tg.Client, q request) (event
 	m.selected = idx
 	m.files = files
 	m.refs = refs
+	out.Channel = dest.channel
 	out.Kind = "history"
 	out.IDs = []int{idx}
 	out.Text = dest.name

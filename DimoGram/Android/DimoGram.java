@@ -15,7 +15,7 @@ import org.json.*;
 
 public final class DimoGram extends Activity {
  LinearLayout body; TextView status; EditText phone,api,hash,input; ListView list;
- Process child; BufferedWriter pipe; boolean busy,closed; int current=-1,opening=-1;
+ Process child; BufferedWriter pipe; boolean busy,closed,channel; int current=-1,opening=-1;
  String recipient="",pending="",stage="login"; JSONArray media;
  File camera; String sourceType; AlertDialog dialog;
  final ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -76,7 +76,14 @@ public final class DimoGram extends Activity {
    if(k.equals("list")){send(k,0,"");return;}
    if(k.equals("read")){opening=current;send(k,current,"");return;}
    if(k.equals("send")){if(input.length()>0){pending="send";send(k,0,input.getText().toString());}return;}
-   if(k.equals("more")){menu(new String[]{"Сделать фото","Снять видео","Кружок из квадратного MP4","Фото из галереи","Выбрать файл","Вложения чата","Стикеры","Избранные стикеры","Эмодзи Premium","Профиль"},new String[]{"camera","circle","square","photo","file","files","stickers","fav","custom","account"});return;}
+   if(k.equals("chat")){
+    if(channel)menu(new String[]{"О чате и участниках","История аватарок","Подписаться или вступить","Отписаться или выйти"},new String[]{"about","album","join","leave"});
+    else menu(new String[]{"О чате, участниках и командах бота","История аватарок"},new String[]{"about","album"});return;
+   }
+   if(k.equals("join")||k.equals("leave")){
+    ask(k.equals("join")?"Вступить или подписаться на «"+recipient+"»?":"Выйти из «"+recipient+"»? Доступ к закрытому чату может быть потерян.",new Runnable(){public void run(){send(k,0,"");}});return;
+   }
+   if(k.equals("more")){menu(new String[]{"Информация о чате","Сделать фото","Снять видео","Кружок из квадратного MP4","Фото из галереи","Выбрать файл","Вложения чата","Стикеры","Избранные стикеры","Эмодзи Premium","Профиль"},new String[]{"chat","camera","circle","square","photo","file","files","stickers","fav","custom","account"});return;}
    if(k.equals("link")){
     final EditText url=new EditText(this);url.setHint("@имя, t.me/имя, t.me/nft/…");url.setSingleLine();
     new AlertDialog.Builder(this).setTitle("Открыть ссылку").setView(url).setNegativeButton("Отмена",null).setPositiveButton("Открыть",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){send("link",0,url.getText().toString());}}).show();return;
@@ -101,7 +108,7 @@ public final class DimoGram extends Activity {
   if(a==null||a.length()==0){note("Список пуст");return;}
   final String[] items=new String[a.length()];for(int i=0;i<items.length;i++)items[i]=a.optString(i);
   new AlertDialog.Builder(this).setItems(items,new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,final int i){
-   if(k.equals("open")){send(k,i,"");return;}
+   if(k.equals("open")||k.equals("photoPlay")){send(k,i,"");return;}
    ask((k.equals("statusPick")?"Установить статус":"Отправить в «"+recipient+"»")+" — "+items[i]+"?",new Runnable(){public void run(){send(k,i,data==null?"":data.optString(i));}});
   }}).show();
  }
@@ -121,13 +128,14 @@ public final class DimoGram extends Activity {
   if(k.equals("code")||k.equals("password")){
    screen("Вход в Telegram",true);add(label(s,18),1);input=field(k.equals("password")?"Облачный пароль":"Код",k.equals("password")?129:2);bar("Войти",k,"Отмена","exit");return;
   }
+  if(k.equals("album")){choices(a,"photoPlay",null);return;}
   if(k.equals("pick")){choices(a,pending.equals("status")?"statusPick":"pick",null);return;}
   if(k.equals("react")){choices(a,"react",data);return;}
   if(k.equals("received")){viewFile(s);return;}
   final boolean chats=k.equals("list");
   String draft=(!chats&&current>=0&&input!=null&&!pending.equals("send"))?input.getText().toString():"";pending="";
   if(chats){current=-1;screen("Чаты",false);bar("Обновить","list","Ссылка","link","Профиль","account");}
-  else {current=e.optJSONArray("IDs").optInt(0,opening);opening=current;recipient=s;media=data;screen(s,false);bar("К чатам","list","Обновить","read","＋ Меню","more");}
+  else {channel=e.optBoolean("Channel");current=e.optJSONArray("IDs").optInt(0,opening);opening=current;recipient=s;media=data;screen(s,false);bar("К чатам","list","Обновить","read","＋ Меню","more");}
   list=new ListView(this);add(list,0);
   final String[] lines=new String[a==null?0:a.length()];for(int i=0;i<lines.length;i++)lines[i]=a.optString(i);
   if(lines.length==0)note(chats?"Нет чатов":"Нет сообщений");
@@ -146,6 +154,11 @@ public final class DimoGram extends Activity {
   }
   final File dst=new File(getCacheDir(),"view-"+System.currentTimeMillis()+".dat");
   if(!src.renameTo(dst)){note("Невозможно открыть файл");return;}
+  if(type.equals("video")){
+   final VideoView v=new VideoView(this);v.setVideoURI(MediaFiles.uri(dst.getName()));
+   v.setOnPreparedListener(new android.media.MediaPlayer.OnPreparedListener(){public void onPrepared(android.media.MediaPlayer p){p.setLooping(true);v.start();}});
+   new AlertDialog.Builder(this).setView(v).setPositiveButton("Закрыть",null).setOnDismissListener(new DialogInterface.OnDismissListener(){public void onDismiss(DialogInterface d){v.stopPlayback();dst.delete();}}).show();return;
+  }
   final String mime=type.equals("audio")?"audio/*":type.equals("video")?"video/*":"application/octet-stream";
   ask("Передать файл выбранному приложению для просмотра?",new Runnable(){public void run(){try{startActivity(Intent.createChooser(new Intent(Intent.ACTION_VIEW).setDataAndType(MediaFiles.uri(dst.getName()),mime).addFlags(1),"Открыть файл"));}catch(Exception e){note("Нет подходящего приложения");}}});
  }
