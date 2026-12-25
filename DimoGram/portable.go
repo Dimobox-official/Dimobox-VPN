@@ -160,11 +160,17 @@ func history(ctx context.Context, a *tg.Client, c chat, files *[]attachment, ref
 	msgs := data.GetMessages()
 	for i := len(msgs) - 1; i >= 0; i-- {
 		if svc, ok := msgs[i].(*tg.MessageService); ok {
+			giftLabel := ""
 			switch svc.Action.(type) {
 			case *tg.MessageActionGiftPremium, *tg.MessageActionGiftCode:
-				b.WriteString("[Подарок Telegram Premium]\r\n")
+				giftLabel = "Подарок Telegram Premium"
 			case *tg.MessageActionStarGift, *tg.MessageActionStarGiftUnique, *tg.MessageActionGiftStars:
-				b.WriteString("[Подарок Telegram]\r\n")
+				giftLabel = "Подарок Telegram"
+			}
+			if giftLabel != "" {
+				stamp := time.Unix(int64(svc.Date), 0).Format("02.01 15:04")
+				*refs = append(*refs, messageRef{id: svc.ID, name: "Telegram", date: stamp, text: giftLabel, label: giftLabel, offset: len(utf16.Encode([]rune(b.String())))})
+				fmt.Fprintf(&b, "[%s] %s\r\n", giftLabel, stamp)
 			}
 		}
 		if m, ok := msgs[i].(*tg.Message); ok {
@@ -471,6 +477,9 @@ func describe(m *tg.Message) attachment {
 	return x
 }
 func upload(ctx context.Context, a *tg.Client, p tg.InputPeerClass, path string, n int64, k string, sec int) error {
+	return uploadSized(ctx, a, p, path, n, k, sec, 240)
+}
+func uploadSized(ctx context.Context, a *tg.Client, p tg.InputPeerClass, path string, n int64, k string, sec, side int) error {
 	f, e := uploader.NewUploader(a).FromPath(ctx, path)
 	if e != nil {
 		return e
@@ -484,7 +493,7 @@ func upload(ctx context.Context, a *tg.Client, p tg.InputPeerClass, path string,
 		media = &tg.InputMediaUploadedDocument{File: f, MimeType: "audio/ogg", Attributes: []tg.DocumentAttributeClass{&tg.DocumentAttributeAudio{Voice: true, Duration: sec}}}
 	}
 	if k == "round" {
-		media = &tg.InputMediaUploadedDocument{File: f, MimeType: "video/mp4", Attributes: []tg.DocumentAttributeClass{&tg.DocumentAttributeVideo{RoundMessage: true, Duration: float64(sec), W: 240, H: 240}}}
+		media = &tg.InputMediaUploadedDocument{File: f, MimeType: "video/mp4", Attributes: []tg.DocumentAttributeClass{&tg.DocumentAttributeVideo{RoundMessage: true, Duration: float64(sec), W: side, H: side}}}
 	}
 	_, e = a.MessagesSendMedia(ctx, &tg.MessagesSendMediaRequest{Peer: p, Media: media, RandomID: n})
 	return e

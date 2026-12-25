@@ -76,7 +76,13 @@ public final class DimoGram extends Activity {
    if(k.equals("list")){send(k,0,"");return;}
    if(k.equals("read")){opening=current;send(k,current,"");return;}
    if(k.equals("send")){if(input.length()>0){pending="send";send(k,0,input.getText().toString());}return;}
-   if(k.equals("more")){menu(new String[]{"Сделать фото","Фото из галереи","Выбрать файл","Вложения чата","Стикеры","Избранные стикеры","Эмодзи Premium","Профиль"},new String[]{"camera","photo","file","files","stickers","fav","custom","account"});return;}
+   if(k.equals("more")){menu(new String[]{"Сделать фото","Снять видео","Кружок из квадратного MP4","Фото из галереи","Выбрать файл","Вложения чата","Стикеры","Избранные стикеры","Эмодзи Premium","Профиль"},new String[]{"camera","circle","square","photo","file","files","stickers","fav","custom","account"});return;}
+   if(k.equals("link")){
+    final EditText url=new EditText(this);url.setHint("@имя, t.me/имя, t.me/nft/…");url.setSingleLine();
+    new AlertDialog.Builder(this).setTitle("Открыть ссылку").setView(url).setNegativeButton("Отмена",null).setPositiveButton("Открыть",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){send("link",0,url.getText().toString());}}).show();return;
+   }
+   if(k.equals("circle")){sourceType=k;startActivityForResult(new Intent(MediaStore.ACTION_VIDEO_CAPTURE).putExtra(MediaStore.EXTRA_DURATION_LIMIT,60),2);return;}
+   if(k.equals("square")){sourceType=k;startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/mp4"),2);return;}
    if(k.equals("account")){menu(new String[]{"Подарки","Установить эмодзи-статус","Убрать статус","Выйти"},new String[]{"gifts","status","clearStatus","logout"});return;}
    if(k.equals("logout")){ask("Завершить сеанс на этом устройстве?",new Runnable(){public void run(){login();}});return;}
    if(k.equals("clearStatus")){ask("Убрать статус?",new Runnable(){public void run(){send("clearStatus",0,"");}});return;}
@@ -120,8 +126,8 @@ public final class DimoGram extends Activity {
   if(k.equals("received")){viewFile(s);return;}
   final boolean chats=k.equals("list");
   String draft=(!chats&&current>=0&&input!=null&&!pending.equals("send"))?input.getText().toString():"";pending="";
-  if(chats){current=-1;screen("Чаты",false);bar("Обновить","list","Профиль","account");}
-  else {current=opening;recipient=s;media=data;screen(s,false);bar("К чатам","list","Обновить","read","＋ Меню","more");}
+  if(chats){current=-1;screen("Чаты",false);bar("Обновить","list","Ссылка","link","Профиль","account");}
+  else {current=e.optJSONArray("IDs").optInt(0,opening);opening=current;recipient=s;media=data;screen(s,false);bar("К чатам","list","Обновить","read","＋ Меню","more");}
   list=new ListView(this);add(list,0);
   final String[] lines=new String[a==null?0:a.length()];for(int i=0;i<lines.length;i++)lines[i]=a.optString(i);
   if(lines.length==0)note(chats?"Нет чатов":"Нет сообщений");
@@ -160,9 +166,17 @@ public final class DimoGram extends Activity {
      while((len=in.read(buf))!=-1){n+=len;if(n>67108864)throw new IOException();os.write(buf,0,len);}if(n==0)throw new IOException();
     }finally{os.close();}}finally{in.close();}
     final File upload=f;
+    int side=0,sec=0;
+    if(photo==null&&("square".equals(sourceType)||"circle".equals(sourceType))&&ext.equals(".mp4")&&Build.VERSION.SDK_INT>=14){
+     android.media.MediaMetadataRetriever m=new android.media.MediaMetadataRetriever();
+     try{m.setDataSource(upload.getPath());int w=Integer.parseInt(m.extractMetadata(18)),h=Integer.parseInt(m.extractMetadata(19));int ms=Integer.parseInt(m.extractMetadata(9));
+      if(w==h&&w>0&&w<=640&&ms>0&&ms<=60000){side=w;sec=(ms+999)/1000;}
+     }catch(Exception ignored){}finally{m.release();}
+    }
+    final int size=side,duration=sec;
     runOnUiThread(new Runnable(){public void run(){
      busy=false;if(closed||target!=current){upload.delete();return;}note("");
-     new AlertDialog.Builder(DimoGram.this).setMessage("Отправить "+(upload.length()/1024)+" КБ в «"+recipient+"»?").setPositiveButton("Отправить",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){send("file",0,upload.getName());}}).setNegativeButton("Отмена",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){upload.delete();}}).setOnCancelListener(new DialogInterface.OnCancelListener(){public void onCancel(DialogInterface d){upload.delete();}}).show();
+     new AlertDialog.Builder(DimoGram.this).setMessage((size>0?"Отправить кружок ":"Отправить файл ")+(upload.length()/1024)+" КБ в «"+recipient+"»?").setPositiveButton("Отправить",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){send(size>0?"round":"file",duration*1000+size,upload.getName());}}).setNegativeButton("Отмена",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){upload.delete();}}).setOnCancelListener(new DialogInterface.OnCancelListener(){public void onCancel(DialogInterface d){upload.delete();}}).show();
     }});
    }catch(Exception e){if(f!=null)f.delete();runOnUiThread(new Runnable(){public void run(){busy=false;note("Файл пуст, недоступен или больше 64 МБ.");}});}
    finally{if(photo!=null)photo.delete();}

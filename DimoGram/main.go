@@ -254,6 +254,12 @@ func handle(r result) {
 		enable(108, false)
 		enable(109, false)
 		list()
+		if r.number > 0 && r.number <= len(titles) {
+			set(103, "")
+			selected = r.number - 1
+			list()
+			request("read")
+		}
 	case "saved":
 		set(102, "   Файл сохранён")
 	case "read", "send", "file", "voice", "round", "emojiSend", "stickerSend", "reply", "react":

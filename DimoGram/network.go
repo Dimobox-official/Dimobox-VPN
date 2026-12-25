@@ -42,7 +42,7 @@ type result struct {
 var commands = make(chan command, 1)
 
 func connect(ctx context.Context, id int, hash, phone, server string) {
-	opt := telegram.Options{NoUpdates: true, Device: telegram.DeviceConfig{DeviceModel: "PC", SystemVersion: "Windows", AppVersion: "DimoGram 0.4"}}
+	opt := telegram.Options{NoUpdates: true, Device: telegram.DeviceConfig{DeviceModel: "PC", SystemVersion: "Windows", AppVersion: "DimoGram 0.4.1"}}
 	if server != "" {
 		d, e := proxy.SOCKS5("tcp", server, nil, &net.Dialer{Timeout: 12 * time.Second})
 		if e != nil {
@@ -87,6 +87,19 @@ func connect(ctx context.Context, id int, hash, phone, server string) {
 			c, cancel := context.WithTimeout(ctx, duration(q.kind))
 			var out result
 			switch q.kind {
+			case "link":
+				var v chat
+				v, out.text, e = resolvePublic(c, a, q.text)
+				out.kind = "notice"
+				if e == nil && v.peer != nil {
+					list = append(list, v)
+					out.kind = "list"
+					out.number = len(list)
+					for _, it := range list {
+						out.titles = append(out.titles, it.name)
+						out.snippets = append(out.snippets, it.last)
+					}
+				}
 			case "list":
 				next, err := dialogs(c, a)
 				e = err

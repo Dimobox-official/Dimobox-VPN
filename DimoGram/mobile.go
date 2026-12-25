@@ -144,6 +144,14 @@ func (m *mobileSession) run(ctx context.Context, a *tg.Client, q request) (event
 	var out event
 	var e error
 	switch q.Kind {
+	case "link":
+		v, msg, err := resolvePublic(ctx, a, q.Text)
+		if err != nil || v.peer == nil {
+			return event{Kind: "info", Text: msg}, err
+		}
+		m.chats = append(m.chats, v)
+		q.Kind = "read"
+		q.Index = len(m.chats) - 1
 	case "list":
 		list, e := dialogs(ctx, a)
 		if e != nil {
@@ -192,12 +200,12 @@ func (m *mobileSession) run(ctx context.Context, a *tg.Client, q request) (event
 	dest := m.chats[idx]
 	switch q.Kind {
 	case "read":
-	case "send", "file":
+	case "send", "file", "round":
 		var id int64
 		if e = binary.Read(rand.Reader, binary.LittleEndian, &id); e != nil {
 			return out, e
 		}
-		if q.Kind == "file" {
+		if q.Kind == "file" || q.Kind == "round" {
 			if filepath.Base(q.Text) != q.Text || !strings.HasPrefix(q.Text, "upload-") {
 				return out, invalid
 			}
@@ -206,7 +214,15 @@ func (m *mobileSession) run(ctx context.Context, a *tg.Client, q request) (event
 				return out, invalid
 			}
 			defer os.Remove(q.Text)
-			e = upload(ctx, a, dest.peer, q.Text, id, "file", 0)
+			if q.Kind == "round" {
+				side, sec := q.Index%1000, q.Index/1000
+				if side < 1 || side > 640 || sec < 1 || sec > 60 {
+					return out, invalid
+				}
+				e = uploadSized(ctx, a, dest.peer, q.Text, id, q.Kind, sec, side)
+			} else {
+				e = upload(ctx, a, dest.peer, q.Text, id, "file", 0)
+			}
 		} else {
 			_, e = a.MessagesSendMessage(ctx, &tg.MessagesSendMessageRequest{Peer: dest.peer, Message: q.Text, RandomID: id})
 		}
@@ -273,6 +289,7 @@ func (m *mobileSession) run(ctx context.Context, a *tg.Client, q request) (event
 	m.files = files
 	m.refs = refs
 	out.Kind = "history"
+	out.IDs = []int{idx}
 	out.Text = dest.name
 	for _, r := range refs {
 		out.Items = append(out.Items, r.name+"  "+r.date+"\n"+r.text)

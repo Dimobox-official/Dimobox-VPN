@@ -73,7 +73,18 @@ func more() {
 	if selected >= 0 {
 		names = append(names, "Наборы стикеров…", "Наборы эмодзи…", "Сообщение • ответ, реакция, эмодзи…", map[bool]string{true: "Показывать пузырьки", false: "Текстовый режим"}[textView])
 	}
+	names = append(names, "Открыть ссылку из строки поиска…")
 	idx := popup(names)
+	if idx == len(names)-1 {
+		s := strings.TrimSpace(get(103))
+		if s == "" {
+			notify("Вставьте @имя или ссылку t.me в поиск чатов, затем выберите этот пункт.")
+			call("SetFocus", item(103))
+			return
+		}
+		queue("link", s, 0)
+		return
+	}
 	mediaAction(idx)
 }
 func mediaAction(idx int) {
