@@ -67,20 +67,3 @@ func picture(rgb []byte) {
 	}
 	show(122, bmp != 0)
 }
-func statusName(u *tg.User) string {
-	switch x := u.Status.(type) {
-	case *tg.UserStatusOnline:
-		if int64(x.Expires) > time.Now().Unix() {
-			return "в сети"
-		}
-	case *tg.UserStatusOffline:
-		return "был(а) " + time.Unix(int64(x.WasOnline), 0).Format("02.01 15:04")
-	case *tg.UserStatusRecently:
-		return "недавно"
-	case *tg.UserStatusLastWeek:
-		return "на этой неделе"
-	case *tg.UserStatusLastMonth:
-		return "в этом месяце"
-	}
-	return ""
-}

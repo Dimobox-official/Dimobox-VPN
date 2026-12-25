@@ -32,7 +32,8 @@ BEGIN
  RTEXT "Телефон",116,159,152,65,13
  EDITTEXT 117,231,149,171,17,ES_AUTOHSCROLL
  CONTROL "Получить код",118,"BUTTON",BS_OWNERDRAW | WS_TABSTOP,231,175,171,23
- CTEXT "Ключи приложения с my.telegram.org. Сеанс действует до закрытия окна.",119,164,208,262,28
+ CONTROL "Войти по QR-коду",131,"BUTTON",BS_OWNERDRAW | WS_TABSTOP,231,202,171,22
+ CTEXT "Ключи приложения с my.telegram.org. Сеанс действует до закрытия окна.",119,154,228,286,38
  LTEXT "    Начало работы",120,0,27,138,28,SS_CENTERIMAGE
  CONTROL "",123,"STATIC",SS_OWNERDRAW,0,55,138,186
 END

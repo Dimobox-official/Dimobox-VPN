@@ -3,38 +3,29 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"dimogram/internal/access"
 	"encoding/binary"
-	"errors"
 	"fmt"
 	"github.com/gotd/td/telegram"
-	"github.com/gotd/td/telegram/auth"
 	"github.com/gotd/td/telegram/dcs"
 	"github.com/gotd/td/tg"
-	"github.com/gotd/td/tgerr"
 	"golang.org/x/net/proxy"
 	"net"
 	"os"
 	"path/filepath"
+	"rsc.io/qr"
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf16"
 )
 
-type chat struct {
-	last      string
-	emoji     int64
-	photo     int64
-	status    string
-	protected bool
-	name      string
-	peer      tg.InputPeerClass
-}
 type command struct {
 	kind, text string
 	index      int
 }
 type result struct {
+	qr         *qr.Code
+	expires    time.Time
 	snippets   []string
 	reactions  reactionPanel
 	messages   []messageRef
@@ -50,184 +41,8 @@ type result struct {
 
 var commands = make(chan command, 1)
 
-func problem(err error) string {
-	if e, ok := tgerr.As(err); ok {
-		return "Telegram • " + e.Type
-	}
-	return "Нет ответа. Проверьте подключение и часы компьютера."
-}
-func dialogs(ctx context.Context, a *tg.Client) ([]chat, error) {
-	d, err := a.MessagesGetDialogs(ctx, &tg.MessagesGetDialogsRequest{OffsetPeer: &tg.InputPeerEmpty{}, Limit: 100})
-	if err != nil {
-		return nil, err
-	}
-	data, ok := d.AsModified()
-	if !ok {
-		return nil, nil
-	}
-	users := map[int64]chat{}
-	groups := map[int64]chat{}
-	channels := map[int64]chat{}
-	for _, v := range data.GetUsers() {
-		if u, ok := v.(*tg.User); ok {
-			name := strings.TrimSpace(u.FirstName + " " + u.LastName)
-			if u.Self {
-				name = "Избранное"
-			}
-			if name == "" {
-				name = "@" + u.Username
-			}
-			if u.Premium {
-				name += " ★"
-			}
-			if _, ok := u.EmojiStatus.(*tg.EmojiStatusCollectible); ok {
-				name += " ◇"
-			}
-			c := chat{name: name, peer: &tg.InputPeerUser{UserID: u.ID, AccessHash: u.AccessHash}, status: statusName(u)}
-			switch s := u.EmojiStatus.(type) {
-			case *tg.EmojiStatus:
-				c.emoji = s.DocumentID
-			case *tg.EmojiStatusCollectible:
-				c.emoji = s.DocumentID
-			}
-			if p, ok := u.Photo.(*tg.UserProfilePhoto); ok {
-				c.photo = p.PhotoID
-			}
-			users[u.ID] = c
-		}
-	}
-	for _, v := range data.GetChats() {
-		switch g := v.(type) {
-		case *tg.Chat:
-			c := chat{name: g.Title, peer: &tg.InputPeerChat{ChatID: g.ID}, protected: g.Noforwards}
-			if p, ok := g.Photo.(*tg.ChatPhoto); ok {
-				c.photo = p.PhotoID
-			}
-			groups[g.ID] = c
-		case *tg.Channel:
-			c := chat{name: g.Title, peer: &tg.InputPeerChannel{ChannelID: g.ID, AccessHash: g.AccessHash}, protected: g.Noforwards}
-			if p, ok := g.Photo.(*tg.ChatPhoto); ok {
-				c.photo = p.PhotoID
-			}
-			channels[g.ID] = c
-		}
-	}
-	type topKey struct {
-		id      int
-		channel int64
-	}
-	tops := map[topKey]string{}
-	for _, v := range data.GetMessages() {
-		if m, ok := v.(*tg.Message); ok {
-			k := topKey{id: m.ID}
-			if p, yes := m.PeerID.(*tg.PeerChannel); yes {
-				k.channel = p.ChannelID
-			}
-			s := m.Message
-			if s == "" {
-				s = describe(m).label
-			}
-			if m.Out && s != "" {
-				s = "Вы: " + s
-			}
-			tops[k] = strings.Join(strings.Fields(s), " ")
-		}
-	}
-	var list []chat
-	for _, v := range data.GetDialogs() {
-		d, ok := v.(*tg.Dialog)
-		if !ok {
-			continue
-		}
-		var c chat
-		switch p := d.Peer.(type) {
-		case *tg.PeerUser:
-			c = users[p.UserID]
-		case *tg.PeerChat:
-			c = groups[p.ChatID]
-		case *tg.PeerChannel:
-			c = channels[p.ChannelID]
-		}
-		k := topKey{id: d.TopMessage}
-		if p, ok := d.Peer.(*tg.PeerChannel); ok {
-			k.channel = p.ChannelID
-		}
-		c.last = tops[k]
-		if c.last == "" {
-			c.last = c.status
-		}
-		if d.UnreadCount > 0 {
-			c.last = fmt.Sprintf("• %d   %s", d.UnreadCount, c.last)
-		}
-		if c.peer != nil {
-			list = append(list, c)
-		}
-	}
-	return list, nil
-}
-func history(ctx context.Context, a *tg.Client, c chat, files *[]attachment, refs *[]messageRef) (string, error) {
-	r, e := a.MessagesGetHistory(ctx, &tg.MessagesGetHistoryRequest{Peer: c.peer, Limit: 40})
-	if e != nil {
-		return "", e
-	}
-	data, ok := r.AsModified()
-	if !ok {
-		return "", nil
-	}
-	names := map[int64]string{}
-	for _, u := range data.GetUsers() {
-		if v, ok := u.(*tg.User); ok {
-			names[v.ID] = v.FirstName
-		}
-	}
-	var b strings.Builder
-	msgs := data.GetMessages()
-	for i := len(msgs) - 1; i >= 0; i-- {
-		if svc, ok := msgs[i].(*tg.MessageService); ok {
-			switch svc.Action.(type) {
-			case *tg.MessageActionGiftPremium, *tg.MessageActionGiftCode:
-				b.WriteString("[Подарок Telegram Premium]\r\n")
-			case *tg.MessageActionStarGift, *tg.MessageActionStarGiftUnique, *tg.MessageActionGiftStars:
-				b.WriteString("[Подарок Telegram]\r\n")
-			}
-		}
-		if m, ok := msgs[i].(*tg.Message); ok {
-			name := c.name
-			if id, ok := m.FromID.(*tg.PeerUser); ok && names[id.UserID] != "" {
-				name = names[id.UserID]
-			}
-			if m.Out {
-				name = "Вы"
-			}
-			text := m.Message
-			x := describe(m)
-			if c.protected {
-				x.loc = nil
-			}
-			if x.label != "" {
-				if x.loc != nil {
-					*files = append(*files, x)
-					text = fmt.Sprintf("[%d • %s] %s", len(*files), x.label, text)
-				} else {
-					text = "[" + x.label + "] " + text
-				}
-			}
-			if text == "" {
-				text = "[Вложение]"
-			}
-			ref := makeRef(m, name, text)
-			ref.date = time.Unix(int64(m.Date), 0).Format("02.01 15:04")
-			ref.text += summary(m)
-			ref.offset = len(utf16.Encode([]rune(b.String())))
-			*refs = append(*refs, ref)
-			text += summary(m)
-			fmt.Fprintf(&b, "%s    %s\r\n%s\r\n\r\n", name, time.Unix(int64(m.Date), 0).Format("02.01 15:04"), strings.ReplaceAll(text, "\n", "\r\n"))
-		}
-	}
-	return b.String(), nil
-}
 func connect(ctx context.Context, id int, hash, phone, server string) {
-	opt := telegram.Options{NoUpdates: true, Device: telegram.DeviceConfig{DeviceModel: "PC", SystemVersion: "Windows", AppVersion: "DimoGram 0.3"}}
+	opt := telegram.Options{NoUpdates: true, Device: telegram.DeviceConfig{DeviceModel: "PC", SystemVersion: "Windows", AppVersion: "DimoGram 0.4"}}
 	if server != "" {
 		d, e := proxy.SOCKS5("tcp", server, nil, &net.Dialer{Timeout: 12 * time.Second})
 		if e != nil {
@@ -236,38 +51,24 @@ func connect(ctx context.Context, id int, hash, phone, server string) {
 		}
 		opt.Resolver = dcs.Plain(dcs.PlainOptions{Dial: d.(proxy.ContextDialer).DialContext})
 	}
+	var ch <-chan struct{}
+	if phone == "" {
+		ch = access.Options(&opt)
+	}
 	client := telegram.NewClient(id, hash, opt)
 	err := client.Run(ctx, func(ctx context.Context) error {
-		au := client.Auth()
 		a := client.API()
-		sent, e := au.SendCode(ctx, phone, auth.SendCodeOptions{})
-		if e != nil {
-			return e
-		}
-		switch s := sent.(type) {
-		case *tg.AuthSentCode:
-			post(result{kind: "code", text: "Введите код из Telegram"})
+		e := access.Login(ctx, client, phone, ch, func(kind, text string) (string, error) {
+			post(result{kind: kind, text: text})
 			select {
 			case <-ctx.Done():
-				return ctx.Err()
+				return "", ctx.Err()
 			case q := <-commands:
-				_, e = au.SignIn(ctx, phone, q.text, s.PhoneCodeHash)
+				return q.text, nil
 			}
-			if errors.Is(e, auth.ErrPasswordAuthNeeded) {
-				post(result{kind: "password", text: "Введите пароль двухэтапной проверки"})
-				select {
-				case <-ctx.Done():
-					return ctx.Err()
-				case q := <-commands:
-					_, e = au.Password(ctx, q.text)
-				}
-			}
-			if e != nil {
-				return e
-			}
-		case *tg.AuthSentCodeSuccess:
-		default:
-			return fmt.Errorf("unsupported login")
+		}, func(code *qr.Code, expires time.Time) { post(result{kind: "qr", qr: code, expires: expires}) })
+		if e != nil {
+			return e
 		}
 		defer func() {
 			c, cancel := context.WithTimeout(context.Background(), 3*time.Second)

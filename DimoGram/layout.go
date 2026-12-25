@@ -21,7 +21,7 @@ func fit() {
 	if nw <= 0 || nh <= 0 {
 		return
 	}
-	for i := 101; i <= 130; i++ {
+	for i := 101; i <= 131; i++ {
 		var r [4]int32
 		ctrl := item(i)
 		if ctrl == 0 {

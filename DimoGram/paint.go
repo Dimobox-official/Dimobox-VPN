@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"rsc.io/qr"
 	"runtime"
 	"syscall"
 	"time"
@@ -104,7 +105,11 @@ func drawItem(l uintptr) uintptr {
 	case id == 101:
 		brand(d)
 	case id == 123:
-		introduction(d)
+		if loginQR != nil {
+			paintLoginQR(d)
+		} else {
+			introduction(d)
+		}
 	case id == 104:
 		chatRow(d)
 	case id == 350:
@@ -149,4 +154,28 @@ func drawItem(l uintptr) uintptr {
 		call("DrawFocusRect", dc, uintptr(unsafe.Pointer(&box)))
 	}
 	return 1
+}
+
+var loginQR *qr.Code
+var qrExpiry time.Time
+
+func paintLoginQR(d *drawInfo) {
+	r := d.R
+	fill(d.DC, r, 0xffffff)
+	if time.Now().After(qrExpiry) {
+		return
+	}
+	q := loginQR
+	n := int32(q.Size)
+	scale := min(r.R-r.X, r.B-r.Y) / (n + 8)
+	x0 := r.X + (r.R-r.X-n*scale)/2
+	y0 := r.Y + (r.B-r.Y-n*scale)/2
+	for y := int32(0); y < n; y++ {
+		for x := int32(0); x < n; x++ {
+			if q.Black(int(x), int(y)) {
+				a, b := x0+x*scale, y0+y*scale
+				fill(d.DC, rect{a, b, a + scale, b + scale}, 0)
+			}
+		}
+	}
 }

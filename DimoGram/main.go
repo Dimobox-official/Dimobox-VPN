@@ -112,6 +112,22 @@ func status() {
 	set(106, t)
 }
 func handle(r result) {
+	if r.kind == "qr" {
+		if stage == "qr" {
+			loginQR = r.qr
+			qrExpiry = r.expires
+			call("InvalidateRect", item(123), 0, 1)
+			set(120, "    Вход по QR-коду")
+			set(119, "Настройки → Устройства → Подключить устройство. Сканируйте код слева. Он обновляется автоматически.")
+		}
+		return
+	}
+	if loginQR != nil {
+		loginQR = nil
+		call("InvalidateRect", item(123), 0, 1)
+	}
+	show(131, r.kind == "fail")
+	enable(131, true)
 	locked(false)
 	if r.kind == "list" || r.kind == "error" {
 		for i := 125; i <= 129; i++ {
@@ -169,6 +185,11 @@ func handle(r result) {
 			set(117, "")
 			enable(105, false)
 		}
+		for i := 116; i <= 118; i++ {
+			show(i, true)
+		}
+		set(120, "    Начало работы")
+		set(111, "Войдите в существующий аккаунт Telegram")
 		stage = r.kind
 		if stage == "fail" {
 			stage = ""
@@ -292,8 +313,8 @@ func request(k string) {
 	locked(true)
 	commands <- command{k, get(108), selected}
 }
-func authStart() {
-	if busy || stage == "ready" {
+func authStart(byQR bool) {
+	if busy || stage == "ready" || stage == "qr" {
 		return
 	}
 	if stage == "" {
@@ -301,14 +322,30 @@ func authStart() {
 		hash := strings.TrimSpace(get(115))
 		phone := strings.TrimSpace(get(117))
 		b, err := hex.DecodeString(hash)
-		if e != nil || id <= 0 || err != nil || len(b) != 16 || len(phone) < 7 || !strings.HasPrefix(phone, "+") {
+		if e != nil || id <= 0 || err != nil || len(b) != 16 || !byQR && (len(phone) < 7 || !strings.HasPrefix(phone, "+")) {
 			set(119, "Проверьте API ID, API hash и номер с кодом страны (+…).")
 			return
+		}
+		if byQR {
+			phone = ""
+			stage = "qr"
+			set(131, "Отменить вход")
+			set(115, "")
+			for i := 112; i <= 118; i++ {
+				show(i, false)
+			}
+			set(111, "Откройте Telegram на телефоне")
 		}
 		ctx, c := context.WithCancel(context.Background())
 		cancel = c
 		done = make(chan struct{})
-		go func(addr string, finished chan struct{}) { defer close(finished); connect(ctx, id, hash, phone, addr) }(server, done)
+		go func(addr string, finished chan struct{}) {
+			defer close(finished)
+			connect(ctx, id, hash, phone, addr)
+			if ctx.Err() != nil && byQR {
+				post(result{kind: "fail", text: "Вход отменён."})
+			}
+		}(server, done)
 	} else {
 		if get(117) == "" {
 			return
@@ -316,6 +353,7 @@ func authStart() {
 		commands <- command{text: get(117)}
 		set(117, "")
 	}
+	enable(131, byQR)
 	locked(true)
 	set(119, "Подключение к Telegram…")
 }
@@ -352,7 +390,7 @@ func proc(hwnd, m, w, l uintptr) uintptr {
 		h = hwnd
 		settings = readPrefs(settingsPath)
 		fit()
-		uiFont(h, 101, 129)
+		uiFont(h, 101, 131)
 		msg(104, 0x1a0, 0, uintptr(50*dpi/96))
 		linkGestures()
 		for i := 125; i <= 129; i++ {
@@ -415,6 +453,9 @@ func proc(hwnd, m, w, l uintptr) uintptr {
 		call("SetForegroundWindow", h)
 		offer(int(w))
 	case 275:
+		if loginQR != nil && time.Now().After(qrExpiry) {
+			call("InvalidateRect", item(123), 0, 1)
+		}
 		if !editing && settings.Theme >= 9 && resolved(settings, time.Now().Hour()) != active {
 			colors()
 		}
@@ -479,11 +520,18 @@ func proc(hwnd, m, w, l uintptr) uintptr {
 					offer(1443 + n)
 				}
 			}
+		case 131:
+			if stage == "qr" && cancel != nil {
+				enable(131, false)
+				cancel()
+			} else if stage == "" {
+				authStart(true)
+			}
 		case 118:
-			authStart()
+			authStart(false)
 		case 109, 1:
 			if stage != "ready" {
-				authStart()
+				authStart(false)
 			} else if selected >= 0 && strings.TrimSpace(get(108)) != "" {
 				sendText()
 			}

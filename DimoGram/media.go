@@ -1,13 +1,8 @@
 package main
 
 import (
-	"context"
 	"fmt"
-	"github.com/gotd/td/telegram/downloader"
-	"github.com/gotd/td/telegram/uploader"
-	"github.com/gotd/td/tg"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"syscall"
@@ -15,112 +10,6 @@ import (
 	"unsafe"
 )
 
-type attachment struct {
-	kind  string
-	label string
-	loc   tg.InputFileLocationClass
-}
-
-var available []attachment
-
-func describe(m *tg.Message) attachment {
-	var x attachment
-	switch v := m.Media.(type) {
-	case *tg.MessageMediaPhoto:
-		x.kind = "image"
-		x.label = "Фото"
-		if p, ok := v.Photo.(*tg.Photo); ok && !m.Noforwards && v.TTLSeconds == 0 {
-			size := ""
-			max := 0
-			for _, s := range p.Sizes {
-				switch t := s.(type) {
-				case *tg.PhotoSize:
-					if t.W > max {
-						size = t.Type
-						max = t.W
-					}
-				case *tg.PhotoSizeProgressive:
-					if t.W > max {
-						size = t.Type
-						max = t.W
-					}
-				}
-			}
-			if size != "" {
-				x.loc = &tg.InputPhotoFileLocation{ID: p.ID, AccessHash: p.AccessHash, FileReference: p.FileReference, ThumbSize: size}
-			}
-		}
-	case *tg.MessageMediaDocument:
-		x.label = "Файл"
-		if v.Video {
-			x.label = "Видео"
-		}
-		if v.Round {
-			x.label = "Видеосообщение"
-		}
-		if v.Voice {
-			x.label = "Голосовое"
-		}
-		if d, ok := v.Document.(*tg.Document); ok {
-			switch d.MimeType {
-			case "application/x-tgsticker":
-				x.kind = "tgs"
-			case "image/jpeg", "image/png", "image/webp":
-				x.kind = "image"
-			case "video/mp4", "video/webm", "video/x-msvideo":
-				x.kind = "video"
-			case "audio/ogg", "audio/mpeg", "audio/wav", "audio/mp4", "audio/x-wav":
-				x.kind = "audio"
-			}
-			for _, a := range d.Attributes {
-				switch t := a.(type) {
-				case *tg.DocumentAttributeSticker:
-					x.label = "Стикер " + t.Alt
-				case *tg.DocumentAttributeFilename:
-					x.label += " • " + t.FileName
-				}
-			}
-			if !m.Noforwards && v.TTLSeconds == 0 && d.Size > 0 && d.Size <= 64<<20 {
-				x.loc = &tg.InputDocumentFileLocation{ID: d.ID, AccessHash: d.AccessHash, FileReference: d.FileReference}
-			}
-		}
-	}
-	return x
-}
-func upload(ctx context.Context, a *tg.Client, p tg.InputPeerClass, path string, n int64, k string, sec int) error {
-	f, e := uploader.NewUploader(a).FromPath(ctx, path)
-	if e != nil {
-		return e
-	}
-	var media tg.InputMediaClass = &tg.InputMediaUploadedDocument{File: f, MimeType: "application/octet-stream", ForceFile: true, Attributes: []tg.DocumentAttributeClass{&tg.DocumentAttributeFilename{FileName: filepath.Base(path)}}}
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".jpg", ".jpeg", ".png":
-		media = &tg.InputMediaUploadedPhoto{File: f}
-	}
-	if k == "voice" {
-		media = &tg.InputMediaUploadedDocument{File: f, MimeType: "audio/ogg", Attributes: []tg.DocumentAttributeClass{&tg.DocumentAttributeAudio{Voice: true, Duration: sec}}}
-	}
-	if k == "round" {
-		media = &tg.InputMediaUploadedDocument{File: f, MimeType: "video/mp4", Attributes: []tg.DocumentAttributeClass{&tg.DocumentAttributeVideo{RoundMessage: true, Duration: float64(sec), W: 240, H: 240}}}
-	}
-	_, e = a.MessagesSendMedia(ctx, &tg.MessagesSendMediaRequest{Peer: p, Media: media, RandomID: n})
-	return e
-}
-func save(ctx context.Context, a *tg.Client, x attachment, path string) error {
-	f, e := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-	if e != nil {
-		return e
-	}
-	_, e = downloader.NewDownloader().Download(a, x.loc).Stream(ctx, f)
-	err := f.Close()
-	if e == nil {
-		e = err
-	}
-	if e != nil {
-		os.Remove(path)
-	}
-	return e
-}
 func choose(saving bool) string { return chooseOwner(h, saving) }
 func chooseOwner(owner uintptr, saving bool) string {
 	var buf [1024]uint16
