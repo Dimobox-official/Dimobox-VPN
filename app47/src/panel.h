@@ -13,7 +13,7 @@ static wchar_t note[512]=L"F8   Все команды     ·     Ctrl + 1, 2, 3 
 static int compact50;
 static int recording505(void);
 static int page505;
-static RECT rects[23];
+static RECT rects[27];
 static const int pages505[2][5]={{12,7,9,8,13},{16,14,15,10,22}};
 static const wchar_t* nav505[]={L"Подключение",L"Сервисы",L"Инструменты"};
 static const wchar_t* titles505[2][5]={
@@ -28,9 +28,10 @@ static void layout505(void){
  ZeroMemory(rects,sizeof rects);
  rects[18]=(RECT){216,12,354,49};rects[19]=(RECT){359,12,462,49};rects[20]=(RECT){467,12,600,49};
  if(page505){
+  if(page505==1){rects[23]=(RECT){20,66,104,98};rects[24]=(RECT){111,66,195,98};rects[25]=(RECT){202,66,368,98};rects[26]=(RECT){375,66,600,98};}
   for(int j=0;j<5;j++){
-   int y=76+j*(69-9*compact50);
-   rects[pages505[page505-1][j]]=(RECT){20,y,600,y+62-9*compact50};
+   int y=page505==1?104+j*(63-9*compact50):76+j*(69-9*compact50);
+   rects[pages505[page505-1][j]]=(RECT){20,y,600,y+(page505==1?58:62)-9*compact50};
   }
   return;
  }
@@ -79,7 +80,7 @@ static void tile(HDC d,RECT r,int radius,COLORREF c,COLORREF border){
  RoundRect(d,r.left,r.top,r.right,r.bottom,radius,radius);SelectObject(d,a);SelectObject(d,z);DeleteObject(b);DeleteObject(p);
 }
 static int hit(POINT p){
- layout505();for(int i=1;i<=22;i++)if((i==7||i==8||usable(i))&&PtInRect(rects+i,p))return i;return -1;
+ layout505();for(int i=1;i<=26;i++)if((i==7||i==8||usable(i))&&PtInRect(rects+i,p))return i;return -1;
 }
 static void row(DRAWITEMSTRUCT*o){
  if(o->itemID==(UINT)-1||o->itemID>=(unsigned)count)return;
@@ -180,6 +181,7 @@ static void draw505(HDC d){
   }
  }else{
   int k=page505-1;
+  if(!k){button505(d,23,L"Happ",0);button505(d,24,L"Incy",0);button505(d,25,sideWarp.process||sideTail.process?L"Порты   •   вкл":L"Локальные порты",0);button505(d,26,L"Dimobox Link  ·  трафик",1);}
   static const wchar_t* badges[]={L"Z",L"TG",L"W",L"TS",L"R"};
   for(int j=0;j<5;j++){
    int id=pages505[k][j];RECT r=rects[id];int y=(r.top+r.bottom)/2;

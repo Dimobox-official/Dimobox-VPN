@@ -1,4 +1,4 @@
-#define DIMOGRAM_RELEASE_URL L"https://github.com/Dimobox-official/Dimobox-VPN/releases/download/v5.0.3/DimoGram-0.3.zip"
+#define DIMOGRAM_RELEASE_URL L"https://github.com/Dimobox-official/Dimobox-VPN/releases/download/dimogram-v0.4.2/DimoGram-0.4.2-Windows.zip"
 #define ICONMSG (WM_APP+9)
 static UINT taskbar;
 static int inTray;
@@ -33,6 +33,7 @@ static void item50(HMENU m,UINT id,const wchar_t*text,int enabled){
 static void sub50(HMENU m,HMENU sub,const wchar_t*name,int enabled){
  AppendMenuW(m,MF_POPUP|(enabled?0:MF_GRAYED),(UINT_PTR)sub,name);
 }
+#include "parallel507.h"
 static HMENU trayBuild50(int*warp){
  HMENU m=CreatePopupMenu(),list=CreatePopupMenu(),links=CreatePopupMenu(),ts=CreatePopupMenu();
  HMENU screen=CreatePopupMenu(),drivers=CreatePopupMenu(),prefs=CreatePopupMenu();
@@ -77,6 +78,9 @@ static HMENU trayBuild50(int*warp){
  sub50(services,ts,tsOnline?L"Tailscale   •   в сети":tailActive?L"Tailscale   •   вход…":L"Tailscale",1);
  item50(services,109,L"Radmin VPN   /   OpenRad…",usable(13));
  sub50(services,zBuild50(),zRunning?L"Zapret   •   вкл":L"Zapret",1);
+ sub50(services,parallelMenu507(),L"Happ, Incy и локальные порты",1);
+ item50(services,158,L"Dimobox Link  ·  VPN и лимит трафика…",1);
+ item50(services,159,L"Dimobox Link  ·  режим Win32…",1);
  sub50(m,services,L"Сервисы",1);
  item50(tools,124,L"Хостинг…",usable(10));
  AppendMenuW(m,MF_SEPARATOR,0,NULL);
@@ -90,7 +94,7 @@ static HMENU trayBuild50(int*warp){
  item50(prefs,127,L"Открыть инструкцию",1);
  sub50(m,prefs,L"Настройки",1);
  AppendMenuW(m,MF_SEPARATOR,0,NULL);
- item50(m,107,L"Остановить подключения клиента",activeUI||tg||zRunning||testing||registering);
+ item50(m,107,L"Остановить подключения клиента",activeUI||tg||zRunning||testing||registering||sideWarp.process||sideTail.process);
  item50(m,108,L"Выйти из Dimobox",1);
  return m;
 }
@@ -103,7 +107,20 @@ static void trayMenu(void){
 }
 static void trayCommand505(int id,int warp){
  if(!id)return;
- if(id==100)reveal();
+ if(id==158||id==159){
+  wchar_t dir[MAX_PATH+16],path[MAX_PATH+48];
+  swprintf(dir,MAX_PATH+16,L"%ls\\Link",base);
+  swprintf(path,MAX_PATH+48,L"%ls\\DimoboxLink.exe",dir);
+  if(id==159){
+   wchar_t native[MAX_PATH+48];swprintf(native,MAX_PATH+48,L"%ls\\LinkNative.exe",dir);
+   if(GetFileAttributesW(native)!=INVALID_FILE_ATTRIBUTES)lstrcpyW(path,native);
+  }
+  if((INT_PTR)ShellExecuteW(win,L"open",path,NULL,dir,SW_SHOWNORMAL)<=32)
+   MessageBoxW(win,L"Проверьте установку модуля Link. Для запуска без .NET выберите режим Win32 в меню «Сервисы» через F8.",APP,MB_ICONWARNING);
+  return;
+ }
+ if(id>=151&&id<=157)parallelCommand507(id);
+ else if(id==100)reveal();
  else if(id==101)action(activeUI?5:4);
  else if(id==102){if(activeUI)action(5);if(!warp){stopAfter=0;action(9);}}
  else if(id==103)action(6);
@@ -132,7 +149,7 @@ static void trayCommand505(int id,int warp){
  else if(id>=114&&id<=116)capture50(id);
  else if(id==109)action(13);
  else if((id>=1&&id<=12)||(id>=500&&id<=530))zCommand50(id);
- else if(id==107){zStop();stopBridge();if(registering)stopAfter=1;if(activeUI)action(5);if(testing)cancel=1;}
+ else if(id==107){close507(&sideWarp);close507(&sideTail);zStop();stopBridge();if(registering)stopAfter=1;if(activeUI)action(5);if(testing)cancel=1;}
  else if(id==108)SendMessageW(win,WM_CLOSE,0,0);
 
  else if(id>=1000&&id<1000+count&&!testing&&!fetching){if(activeUI)action(5);SendMessageW(profiles,LB_SETCURSEL,id-1000,0);action(4);}
@@ -147,7 +164,13 @@ static HMENU parent505(HMENU menu,UINT cmd){
  return NULL;
 }
 static void click505(int id){
+ if(id==26){trayCommand505(158,0);return;}
  if(id<1)return;
+ if(id==23||id==24){parallelCommand507(id+128);return;}
+ if(id==25){
+  HMENU m=parallelMenu507();POINT pt={rects[id].left,rects[id].bottom};ClientToScreen(win,&pt);
+  int n=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,pt.x,pt.y,0,win,NULL);DestroyMenu(m);trayCommand505(n,0);return;
+ }
  if(id>=18&&id<=20){switch505(id-18);return;}
  if(id==21||id==22){trayCommand505(id==21?126:127,0);enable();return;}
  if(id!=7&&id!=8&&id!=16&&id!=17){action(id);return;}

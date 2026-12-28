@@ -40,11 +40,12 @@ static void scan(void){
   if(tgOffer){tgOffer=0;tgPrompt50(tgPort);}
  }
 }
-static void tailStart(void){
- if(!idle())return;
- int useTap=MessageBoxW(win,L"Подключить Tailscale через TAP для 100.64.0.0/10?\n\nДа — для приложений и игр по адресам Tailscale. Нужен свободный TAP Dimobox с DHCP и права администратора.\nНет — только локальный SOCKS5.\nОтмена — выйти.",L"Tailscale",MB_YESNOCANCEL|MB_DEFBUTTON2|MB_ICONQUESTION);
+static void tailMode507(int side){
+ if(sideTail.process||tailActive){say(L"Tailscale уже запущен.");return;}
+ if(!side&&!idle())return;
+ int useTap=side?IDNO:MessageBoxW(win,L"Подключить Tailscale через TAP для 100.64.0.0/10?\n\nДа — для приложений и игр по адресам Tailscale. Нужен свободный TAP Dimobox с DHCP и права администратора.\nНет — только локальный SOCKS5.\nОтмена — выйти.",L"Tailscale",MB_YESNOCANCEL|MB_DEFBUTTON2|MB_ICONQUESTION);
  if(useTap==IDCANCEL||!useTap)return;useTap=(useTap==IDYES);
- unsigned port=GetDlgItemInt(win,11,NULL,FALSE);
+ unsigned port=side?10811:GetDlgItemInt(win,11,NULL,FALSE);
  if(port<1||port>65535||port==1443||tcpLocal(port,60)){say(L"Выберите свободный порт, например 10808.");return;}
  if(MessageBoxW(win,L"Подключиться к своей сети Tailscale?\n\nСкопируйте одноразовый ключ авторизации своей сети tskey-auth-… в буфер обмена. При подтверждении клиент передаст его Tailscale. Будет создан временный узел dimobox. Данные состояния хранятся в %APPDATA%\\Dimobox\\Tailscale.\n\nИспользуйте только свой ключ и очистите буфер после подключения.",L"Tailscale",MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION)!=IDYES)return;
  wchar_t file[MAX_PATH+80];swprintf(file,MAX_PATH+80,L"%ls\\box.exe",base);
@@ -62,11 +63,16 @@ static void tailStart(void){
  if(n<18||strncmp(p.password,"tskey-auth-",11)||strspn(p.password,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")!=n){
   SecureZeroMemory(&p,sizeof p);say(L"В буфере нет корректного ключа Tailscale.");return;
  }
+ if(side){
+  int started=start507(&p,10811,0,&sideTail);SecureZeroMemory(&p,sizeof p);
+  say(started?L"Tailscale • локальный порт 10811, вход в сеть…":L"Не удалось запустить Tailscale на порту 10811.");return;
+ }
  tsSince=GetTickCount();tailActive=activeUI=boxstart(&p,port,useTap?2:0);SecureZeroMemory(&p,sizeof p);
  if(activeUI&&useTap){
   memset(&tapRoute,0,sizeof tapRoute);tapRoute.dwForwardDest=inet_addr("100.64.0.0");tapRoute.dwForwardMask=inet_addr("255.192.0.0");tsRoute=1;tapPending=1;tapStart=GetTickCount();say(L"Tailscale запущен. Ожидание TAP и адреса DHCP…");return;}
  say(activeUI?L"Tailscale запускается. Ожидание входа в сеть…":L"Не удалось запустить Tailscale.");
 }
+static void tailStart(void){tailMode507(0);}
 static void extra(int id){
  if(id==13){
   if(activeUI&&(tapMode||tsRoute)){say(L"Сначала освободите TAP Dimobox кнопкой «Отключить».");return;}

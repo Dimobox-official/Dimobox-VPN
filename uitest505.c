@@ -7,7 +7,7 @@ static int checkPage(int k){
   RECT r=rects[pages505[0][j]];
   if(IsRectEmpty(&r)||r.top<225+listHeight506()||r.bottom>(compact50?376:422))return 6;
  }
- for(int i=1;i<=22;i++){
+ for(int i=1;i<=25;i++){
   RECT r=rects[i];if(IsRectEmpty(&r))continue;
   if(r.left<0||r.right>620||r.top<0||r.bottom>(compact50?376:422))return 1;
   for(int j=i+1;j<=22;j++){RECT q;if(IntersectRect(&q,&r,&rects[j]))return 2;}
@@ -36,7 +36,7 @@ int main(void){
  portbox=control(L"EDIT",L"10808",11,0,0,0,0,ES_NUMBER);
  profiles=control(L"LISTBOX",L"",0,0,0,0,0,LBS_NOTIFY);
  int warp=0;HMENU root=trayBuild50(&warp);
- int required[]={104,128,129,130,110,111,112,105,125,126,117,127,109,124,1,2,3,4,5,10,11,12,113,114,115,116,118,119,120};
+ int required[]={151,152,153,154,155,156,157,104,128,129,130,110,111,112,105,125,126,117,127,109,124,1,2,3,4,5,10,11,12,113,114,115,116,118,119,120};
  for(int i=0;i<sizeof required/sizeof required[0];i++)if(!parent505(root,required[i]))return 10;
  DestroyMenu(root);
  for(int c=0;c<=1;c++){

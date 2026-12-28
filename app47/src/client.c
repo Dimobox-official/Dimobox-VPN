@@ -158,7 +158,7 @@ static LRESULT CALLBACK proc(HWND wnd,UINT msg,WPARAM wp,LPARAM lp){
   if(draw)InvalidateRect(wnd,NULL,FALSE);
   return 0;
  }
- if(msg==WM_TIMER&&wp==2){
+ if(msg==WM_TIMER&&wp==2){poll507();
   if(!testing&&box&&WaitForSingleObject(box,0)==WAIT_OBJECT_0){boxstop();tailActive=activeUI=0;say(L"Ядро завершилось. Проверьте профиль и порт.");}
 
   if(guardProcess&&WaitForSingleObject(guardProcess,0)==WAIT_OBJECT_0){boxstop();activeUI=0;say(L"Маршрутизация остановлена. Проверьте route print.");}
@@ -182,6 +182,13 @@ static LRESULT CALLBACK proc(HWND wnd,UINT msg,WPARAM wp,LPARAM lp){
  if(msg==WM_APP+3){testing=0;if(!cancel&&count==1&&ms[0]<0){say(checkReason(ms[0]));return 0;}wchar_t s[120];swprintf(s,120,L"%ls   ·   HTTP 204 получен для %d из %d профилей.",cancel?L"Остановлено":L"Готово",tested,count);say(s);return 0;}
  if(msg==WM_APP+4){
   registering=fetching=0;Profile*p=(Profile*)lp;
+  if(parallelWarp){
+   parallelWarp=0;
+   int ok=(wp==0||wp==8)&&p&&!stopAfter&&!tcpLocal(10810,80)&&start507(p,10810,0,&sideWarp);
+   if(p){SecureZeroMemory(p,sizeof *p);free(p);}
+   say(stopAfter?L"Запуск WARP отменён.":ok?(wp==8?L"WARP • 10810. Профиль не сохранён.":L"WARP • локальный порт 10810."):L"Не удалось запустить WARP. Проверьте профиль и порт 10810.");
+   stopAfter=0;return 0;
+  }
   int ok=(wp==0||wp==8)&&p&&addDevice(p);
   if(p){SecureZeroMemory(p,sizeof *p);free(p);}
   if(ok){enable();if(!stopAfter)action(4);else say(L"Профиль готов. Подключение отменено.");stopAfter=0;if(wp==8)MessageBoxW(win,L"Профиль WARP доступен только до выхода. Windows не смогла его сохранить.",APP,MB_ICONWARNING);}
@@ -191,7 +198,7 @@ static LRESULT CALLBACK proc(HWND wnd,UINT msg,WPARAM wp,LPARAM lp){
  if(msg==WM_CLOSE&&registering){say(L"Завершается настройка WARP. Дождитесь ответа перед закрытием.");return 0;}
  if(msg==WM_CLOSE&&testing){cancel=1;say(L"Прерываю тест. Закройте окно после завершения проверки.");return 0;}
  if(msg==WM_ENDSESSION&&wp)tapOff();
- if(msg==WM_DESTROY){DeleteObject(bg);DeleteObject(font);DeleteObject(big);DeleteObject(mid);DeleteObject(small);if(movie50)stop50(0);for(int i=0;i<2;i++)if(keys50[i])UnregisterHotKey(wnd,50+i);trayRemove();zStop();stopBridge();boxstop();halt();PostQuitMessage(0);return 0;}
+ if(msg==WM_DESTROY){close507(&sideWarp);close507(&sideTail);DeleteObject(bg);DeleteObject(font);DeleteObject(big);DeleteObject(mid);DeleteObject(small);if(movie50)stop50(0);for(int i=0;i<2;i++)if(keys50[i])UnregisterHotKey(wnd,50+i);trayRemove();zStop();stopBridge();boxstop();halt();PostQuitMessage(0);return 0;}
  if(msg==WM_APP+1){
   char*url=(char*)wp,*buf=(char*)lp;fetching=0;
   if(buf){int old=count;count=0;apply(buf);if(count){free(source);source=url;url=NULL;}else count=old;free(buf);}

@@ -1,0 +1,121 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Dimobox Link"
+        Width="664" SizeToContent="Height" MinWidth="580" MaxWidth="900" WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI" FontSize="14" Background="#F3F5F9" Foreground="#112A47" UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display">
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="#E7EDF5"/><Setter Property="Foreground" Value="#193858"/>
+      <Setter Property="Padding" Value="14,8"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="MinHeight" Value="36"/>
+      <Setter Property="Template">
+        <Setter.Value><ControlTemplate TargetType="Button">
+          <Border x:Name="Surface" CornerRadius="9" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}">
+            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" RecognizesAccessKey="True"/>
+          </Border><ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Opacity" Value=".85"/></Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Opacity" Value=".65"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value=".43"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Hint" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="#52667F"/><Setter Property="FontSize" Value="13"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style TargetType="TextBox"><Setter Property="Padding" Value="8,5"/><Setter Property="FontSize" Value="15"/>
+      <Setter Property="BorderBrush" Value="#BDCADD"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style TargetType="ComboBox"><Setter Property="Padding" Value="8,6"/><Setter Property="MinHeight" Value="34"/></Style>
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="CornerRadius" Value="16"/><Setter Property="Background" Value="White"/>
+      <Setter Property="Padding" Value="21,17"/><Setter Property="Margin" Value="0,12,0,0"/>
+      <Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="#DFE5ED"/>
+    </Style>
+  </Window.Resources>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="23,17,23,18">
+      <DockPanel Margin="1,0,0,15">
+        <Border Width="34" Height="34" Background="#12615E" CornerRadius="10">
+          <Path Stroke="#94F5D6" StrokeLineJoin="Round" StrokeThickness="2.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" 
+            VerticalAlignment="Center" HorizontalAlignment="Center" Data="M 4,8 L 10,2 C 15,-3 22,4 17,9 L 13,13 M 15,10 L 9,16 C 4,21 -3,14 2,9 L 6,5"/>
+        </Border>
+        <TextBlock Text="Dimobox Link" Margin="10,0" FontWeight="SemiBold" FontSize="22" VerticalAlignment="Center"/>
+        <Button Name="Help" Content="Справка" HorizontalAlignment="Right" FontSize="13" MinHeight="30" Padding="12,4" Background="Transparent"/>
+      </DockPanel>
+      <Border CornerRadius="17" Background="#112B43" ClipToBounds="True">
+        <Grid>
+          <Canvas IsHitTestVisible="False" Width="185" Height="140" HorizontalAlignment="Right" VerticalAlignment="Top" ClipToBounds="True">
+            <Path Stroke="#24516A" StrokeThickness="1.25" Data="M 25,0 C 115,20 20,107 185,103 M 50,0 C 130,28 48,84 185,83 M 84,0 C 150,26 80,65 185,64 M 124,0 C 164,22 122,44 185,45 M 5,0 C 90,10 1,124 185,125"/>
+            <Path Stroke="#55DABD" StrokeThickness="2.6" Data="M 12,88 C 95,95 84,34 151,33 L 185,33"/>
+            <Ellipse Fill="#51E0BC" Stroke="#112B43" StrokeThickness="4" Width="16" Height="16" Canvas.Left="78" Canvas.Top="56"/>
+            <Ellipse Fill="#51E0BC" Stroke="#112B43" StrokeThickness="4" Width="16" Height="16" Canvas.Left="143" Canvas.Top="25"/>
+          </Canvas>
+          <StackPanel Margin="22,18,22,20">
+            <StackPanel Orientation="Horizontal">
+              <Ellipse Name="Dot" Width="8" Height="8" Fill="#98AFC7" Margin="0,0,8,0"/>
+              <TextBlock Name="State" Text="Остановлено" Foreground="#C3D7E8" FontSize="13" FontWeight="SemiBold"/>
+            </StackPanel>
+            <TextBlock Name="RouteName" Text="Ваш VPN" Foreground="White" FontSize="27" FontWeight="SemiBold" Margin="0,3,118,0" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Name="Details" Foreground="#C3D7E8" Margin="0,3,112,0" TextWrapping="Wrap" FontSize="13" Text="Включите VPN в его обычном приложении."/>
+            <WrapPanel Margin="0,16,0,0">
+              <Button Name="Launch" Content="Открыть Edge InPrivate" Background="#66E2C3" Foreground="#072E32" Margin="0,0,8,0"/>
+              <Button Name="Start" Content="Включить прокси" Background="#264762" Foreground="White" Margin="0,0,8,0"/>
+              <Button Name="Test" Content="Проверить" Background="#264762" Foreground="White" ToolTip="HTTPS-запрос к example.org через Link"/>
+            </WrapPanel>
+          </StackPanel>
+        </Grid>
+      </Border>
+      <TextBlock Name="Message" Visibility="Collapsed" TextWrapping="Wrap" FontSize="13" Margin="4,10,4,0" Foreground="#195654"/>
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Name="Edit" Content="Настроить" FontSize="13" MinHeight="29" Padding="11,4" />
+            <TextBlock Text="Трафик Link" VerticalAlignment="Center" FontSize="17" FontWeight="SemiBold"/>
+            <TextBlock Name="Month" Margin="10,2,0,0" VerticalAlignment="Center" Style="{StaticResource Hint}"/>
+          </DockPanel>
+          <Grid Margin="0,10,0,12">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="1.5*"/><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <StackPanel><TextBlock Name="Spent" FontWeight="SemiBold" FontSize="21"/><TextBlock Name="Max" Style="{StaticResource Hint}"/></StackPanel>
+            <StackPanel Grid.Column="1"><TextBlock Name="Rate" FontWeight="SemiBold" FontSize="21"/><TextBlock Text="Мбит/с сейчас" Style="{StaticResource Hint}"/></StackPanel>
+            <StackPanel Grid.Column="2"><TextBlock Name="Active" FontWeight="SemiBold" FontSize="21"/><TextBlock Text="Соединения" Style="{StaticResource Hint}"/></StackPanel>
+          </Grid>
+          <Grid Name="Track" Height="7"><Border Background="#E5EBF1" CornerRadius="4"/><Border Name="Bar" Background="#078976" HorizontalAlignment="Left" CornerRadius="4"/></Grid>
+          <TextBlock Name="Info" Style="{StaticResource Hint}" Margin="0,10,0,0"/>
+        </StackPanel>
+      </Border>
+      <Border Name="Settings" Visibility="Collapsed" Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="Подключение" FontSize="17" FontWeight="SemiBold"/>
+          <ComboBox Name="Mode" Margin="0,10,0,0" AutomationProperties.Name="Источник подключения"/>
+          <TextBox Name="Address" Visibility="Collapsed" Margin="0,9,0,0" MaxLength="318" AutomationProperties.Name="Порт или имя узла"/>
+          <TextBlock Name="ModeHint" Style="{StaticResource Hint}" Margin="0,7,0,0"/>
+          <WrapPanel Margin="0,14,0,8">
+            <TextBlock Text="Порог, ГБ" VerticalAlignment="Center"/>
+            <TextBox Name="Cap" Width="76" Margin="10,0,18,0" MaxLength="5" AutomationProperties.Name="Месячный порог в ГБ"/>
+            <CheckBox Name="Hard" Content="Остановить Link при достижении" VerticalAlignment="Center" />
+          </WrapPanel>
+          <TextBlock Style="{StaticResource Hint}" Text="Счётчик обнуляется 1-го числа. Учитывается передача в обе стороны через Link. Провайдер может насчитать больше."/>
+          <WrapPanel Margin="0,13,0,0">
+            <Button Name="Apply" Content="Сохранить" Background="#10675E" Foreground="White" Margin="0,0,8,0"/>
+            <Button Name="Cancel" Content="Отмена"/>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+      <Expander Name="Costs" Header="Сколько стоит общий сервер" Foreground="#294761" Margin="3,15,0,0">
+        <StackPanel Margin="0,10,0,0">
+          <WrapPanel>
+            <TextBlock Text="Цена в месяц, ₽" VerticalAlignment="Center"/>
+            <TextBox Name="Price" Width="82" MaxLength="7" Margin="9,0,14,0" Text="0" AutomationProperties.Name="Цена сервера в рублях"/>
+            <TextBlock Text="Участников" VerticalAlignment="Center"/>
+            <TextBox Name="People" Width="60" MaxLength="4" Margin="9,0,14,0" Text="1" AutomationProperties.Name="Участников"/>
+          </WrapPanel>
+          <TextBlock Name="Estimate" FontWeight="SemiBold" Margin="0,7,0,0" TextWrapping="Wrap"/>
+          <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="Клиент бесплатный. При использовании своего VPN отдельный сервер Link не нужен. Для группы выбирайте предоплату без доплат за трафик. Комиссии и стоимость интернета сюда не входят."/>
+        </StackPanel>
+      </Expander>
+      <TextBlock Style="{StaticResource Hint}" Margin="3,11,0,0" Text="Link не меняет сеть Windows и не ведёт журнал сайтов. Учитывается только трафик через его прокси. Анонимность и тарификация зависят от VPN и оператора."/>
+    </StackPanel>
+  </ScrollViewer>
+</Window>

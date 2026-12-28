@@ -38,40 +38,59 @@ static int config(Profile*p,int port,char*out,size_t cap){
  SecureZeroMemory(pw,sizeof pw);SecureZeroMemory(ob,sizeof ob);SecureZeroMemory(extra,sizeof extra);
  return n>0&&(size_t)n<cap?n:0;
 }
-static int boxstart(Profile*p,int port,int check){
+typedef struct{HANDLE process,group;} Side507;
+static Side507 sideWarp,sideTail;
+static void close507(Side507*s){
+ if(s->group){TerminateJobObject(s->group,0);CloseHandle(s->group);s->group=NULL;}
+ if(s->process){if(WaitForSingleObject(s->process,500)==WAIT_TIMEOUT)TerminateProcess(s->process,1);CloseHandle(s->process);s->process=NULL;}
+}
+static int start507(Profile*p,int port,int check,Side507*side){
+ HANDLE child=NULL,group=NULL;
  char data[8192]={0};int n=config(p,port,data,sizeof data);if(check>=2)n=withTap(data,n,sizeof data);check&=1;DWORD wr=0,rc=1;
  wchar_t dir[MAX_PATH+24],file[MAX_PATH+24],cmd[80];
  SECURITY_ATTRIBUTES sa={sizeof sa,NULL,TRUE};HANDLE peerWrite=NULL,rd=NULL,writeEnd=NULL,nul=INVALID_HANDLE_VALUE;
  STARTUPINFOW si={0};PROCESS_INFORMATION pi={0};JOBOBJECT_EXTENDED_LIMIT_INFORMATION lim={0};
  int ok=0;
  DWORD len=GetModuleFileNameW(NULL,dir,MAX_PATH);
- if(!n||!len||len>=MAX_PATH||box)goto done;
+ if(!n||!len||len>=MAX_PATH||(side?side->process:box))goto done;
  *wcsrchr(dir,L'\\')=0;swprintf(file,MAX_PATH+24,L"%ls\\%ls",dir,L"box.exe");
  wcscpy(cmd,check?L"box.exe check -c stdin":L"box.exe run -c stdin");
  if(!CreatePipe(&rd,&writeEnd,&sa,16384)||!SetHandleInformation(writeEnd,HANDLE_FLAG_INHERIT,0))goto done;
  nul=CreateFileW(L"NUL",GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE,&sa,OPEN_EXISTING,0,NULL);
  if(nul==INVALID_HANDLE_VALUE)goto done;
  si.cb=sizeof si;si.dwFlags=STARTF_USESTDHANDLES;si.hStdInput=rd;si.hStdOutput=si.hStdError=nul;
- if(!check&&p->proto==TS){
+ if(!side&&!check&&p->proto==TS){
   if(!CreatePipe(&peerRead,&peerWrite,&sa,65536)||!SetHandleInformation(peerRead,HANDLE_FLAG_INHERIT,0))goto done;
   si.hStdOutput=peerWrite;
  }
- job=CreateJobObjectW(NULL,NULL);lim.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
- if(!job||(!legacy50()&&!SetInformationJobObject(job,JobObjectExtendedLimitInformation,&lim,sizeof lim)))goto done;
+ group=CreateJobObjectW(NULL,NULL);lim.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+ if(!group||(!legacy50()&&!SetInformationJobObject(group,JobObjectExtendedLimitInformation,&lim,sizeof lim)))goto done;
  if(peerWrite&&!SetEnvironmentVariableW(L"DIMOBOX_TS_PEERS",L"1"))goto done;
  BOOL launched=CreateProcessW(file,cmd,NULL,NULL,TRUE,CREATE_NO_WINDOW|CREATE_SUSPENDED,NULL,dir,&si,&pi);
  if(peerWrite)SetEnvironmentVariableW(L"DIMOBOX_TS_PEERS",NULL);
  if(!launched)goto done;
- box=pi.hProcess;boxPid=pi.dwProcessId;
- if(!AssignProcessToJobObject(job,box)||ResumeThread(pi.hThread)==(DWORD)-1)goto done;
+ child=pi.hProcess;
+ if(!AssignProcessToJobObject(group,child)||ResumeThread(pi.hThread)==(DWORD)-1)goto done;
  if(!WriteFile(writeEnd,data,n,&wr,NULL)||wr!=(DWORD)n)goto done;
  CloseHandle(writeEnd);writeEnd=NULL;
- if(check){ok=WaitForSingleObject(box,15000)==WAIT_OBJECT_0&&GetExitCodeProcess(box,&rc)&&!rc;}
- else ok=WaitForSingleObject(box,500)==WAIT_TIMEOUT;
+ if(check){ok=WaitForSingleObject(child,15000)==WAIT_OBJECT_0&&GetExitCodeProcess(child,&rc)&&!rc;}
+ else ok=WaitForSingleObject(child,500)==WAIT_TIMEOUT;
 done:
  SecureZeroMemory(data,sizeof data);if(rd)CloseHandle(rd);if(writeEnd)CloseHandle(writeEnd);
  if(peerWrite)CloseHandle(peerWrite);if(nul!=INVALID_HANDLE_VALUE)CloseHandle(nul);if(pi.hThread)CloseHandle(pi.hThread);
- if(!ok||check)boxstop();return ok;
+ if(side){
+  if(!ok){Side507 failed={child,group};close507(&failed);}
+  else{side->process=child;side->group=group;}
+ }else{
+  box=child;job=group;boxPid=pi.dwProcessId;
+  if(!ok||check)boxstop();
+ }
+ return ok;
+}
+static int boxstart(Profile*p,int port,int check){
+ if(box)return 0;
+ return start507(p,port,check,NULL);
+
 }
 
 
