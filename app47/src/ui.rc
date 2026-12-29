@@ -3,6 +3,30 @@
 2 BITMAP "sky.bmp"
 #pragma code_page(65001)
 #include <windows.h>
+1 VERSIONINFO
+ FILEVERSION 5,1,0,0
+ PRODUCTVERSION 5,1,0,0
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "041904B0"
+  BEGIN
+   VALUE "CompanyName", "Dimobox\0"
+   VALUE "FileDescription", "Dimobox VPN\0"
+   VALUE "FileVersion", "5.1.0.0\0"
+   VALUE "InternalName", "DimoboxVPNClient\0"
+   VALUE "OriginalFilename", "DimoboxVPNClient.exe\0"
+   VALUE "ProductName", "Dimobox VPN\0"
+   VALUE "ProductVersion", "5.1.0\0"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x419, 1200
+ END
+END
 200 DIALOGEX 0,0,264,194
 STYLE DS_CENTER | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Dimobox   /   Режим подключения"
@@ -46,4 +70,5 @@ BEGIN
  DEFPUSHBUTTON "Применить",IDOK,57,54,76,19
  PUSHBUTTON "Отмена",IDCANCEL,140,54,67,19
 END
+#include "input510.rc"
 #include "compat.rc"

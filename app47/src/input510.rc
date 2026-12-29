@@ -1,0 +1,15 @@
+#pragma code_page(65001)
+#include <windows.h>
+
+810 DIALOGEX 0,0,316,194
+STYLE DS_CENTER | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Dimobox VPN   /   Ввод профилей"
+FONT 9, "Tahoma"
+BEGIN
+ LTEXT "&Ссылка на подписку или профили", -1,12,10,292,12
+ EDITTEXT 811,12,25,292,86,ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL | ES_AUTOHSCROLL | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP | WS_BORDER
+ LTEXT "Введите одну ссылку или несколько профилей, каждый с новой строки. Для вставки нажмите Ctrl+V. Максимум 1 МиБ в UTF-8.", -1,12,117,292,24
+ LTEXT "Подключение не начнётся автоматически.",812,12,143,292,19
+ DEFPUSHBUTTON "Импортировать",IDOK,134,165,94,19
+ PUSHBUTTON "Отмена",IDCANCEL,234,165,70,19
+END

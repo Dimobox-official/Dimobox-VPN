@@ -15,13 +15,20 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using Path = System.IO.Path;
 
+[assembly: AssemblyTitle("Dimobox Link")]
+[assembly: AssemblyProduct("Dimobox Link")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
+
 namespace DimoboxLink
 {
     internal sealed class App
     {
         readonly Window w;
         readonly string dir;
-        readonly Budget budget;
+        readonly Budget normal;
+        Budget budget;
+        WifiProfile wifi;
         readonly DispatcherTimer timer = new DispatcherTimer();
         readonly List<string> ids = new List<string>();
         readonly CultureInfo ru = CultureInfo.GetCultureInfo("ru-RU");
@@ -78,8 +85,13 @@ namespace DimoboxLink
         App(string directory)
         {
             dir=directory;
-            budget=new Budget(Path.Combine(dir,"usage.txt"),()=>DateTime.Now);
             string config = Path.Combine(dir,"route.txt");
+            string usage = Path.Combine(dir,"usage.txt");
+            bool fresh = !File.Exists(usage) && !File.Exists(config);
+            wifi=WifiProfile.Load(dir,fresh);
+            normal=new Budget(usage,()=>DateTime.Now);
+            if(fresh) WifiProfile.Save(dir,wifi);
+            budget=wifi==null ? normal : WifiBudget();
             if(File.Exists(config))
             {
                 var lines=File.ReadAllLines(config);
@@ -88,12 +100,16 @@ namespace DimoboxLink
             using(var xaml=Assembly.GetExecutingAssembly().GetManifestResourceStream("Main.xaml"))
                 w=(Window)XamlReader.Load(xaml);
             w.MaxHeight=Math.Max(360,SystemParameters.WorkArea.Height-20);
+            B("WifiButton").Click += delegate { ToggleWifi(); };
+            C<CheckBox>("OnlyQuattro").IsChecked=wifi!=null && wifi.Quattro;
+            C<CheckBox>("OnlyQuattro").Click += delegate { WifiSource(); };
             B("Launch").Click += async delegate { await Action("launch"); };
             B("Start").Click += async delegate {
                 if(session!=null) Stop("Link остановлен. Основное подключение VPN не изменилось.");
                 else await Action("start");
             };
             B("Test").Click += async delegate { await Action("test"); };
+            B("Geo").Click += async delegate { await Action("geo"); };
             B("Edit").Click += delegate { if (Editing) CloseSettings(); else Edit(); };
             B("Apply").Click += delegate { Apply(); };
             B("Cancel").Click += delegate { CloseSettings(); };
@@ -117,6 +133,54 @@ namespace DimoboxLink
             timer.Tick += delegate { Tick(); };
             lastBytes=budget.Used; lastMs=time.ElapsedMilliseconds;
             Estimate(); Render(); Meter();
+        }
+
+        Budget WifiBudget()
+        {
+            return new Budget(Path.Combine(dir,"usage-wifi.txt"),()=>DateTime.Now,true);
+        }
+
+        bool OnlyQuattro { get {return C<CheckBox>("OnlyQuattro").IsChecked==true;} }
+        bool CanChangeWifi { get {return !closing && !busy && !checking && session==null && !Editing;} }
+        void ToggleWifi()
+        {
+            if(!CanChangeWifi) return;
+            bool enable=wifi==null;
+            try
+            {
+                var next=enable ? new WifiProfile(OnlyQuattro) : null;
+                budget.Save();
+                var nextBudget=enable ? WifiBudget() : normal;
+                nextBudget.Tick();
+                WifiProfile.Save(dir,next);
+                wifi=next;
+                budget=nextBudget;
+                lastBytes=budget.Used; lastMs=time.ElapsedMilliseconds;
+                Say(enable ? "Выбран Wi-Fi. Нажмите «Проверить» или откройте Edge InPrivate." :
+                    "Восстановлены обычное подключение и его счётчик.");
+            }
+            catch {Say("Не удалось сменить режим. Проверьте файлы настроек Link.",true);}
+            finally {Render(); Meter(); DetectLater();}
+        }
+
+        void WifiSource()
+        {
+            if(wifi!=null && CanChangeWifi)
+            {
+                try
+                {
+                    var changed=new WifiProfile(OnlyQuattro);
+                    WifiProfile.Save(dir,changed);
+                    wifi=changed;
+                    Say("Источник сохранён. Нажмите «Проверить» для проверки HTTPS.");
+                }
+                catch
+                {
+                    C<CheckBox>("OnlyQuattro").IsChecked=wifi.Quattro;
+                    Say("Не удалось сохранить выбор подключения.",true);
+                }
+            }
+            Render();
         }
 
         void Estimate()
@@ -195,16 +259,16 @@ namespace DimoboxLink
         async void DetectLater(){await Detect();}
         async Task Detect()
         {
-            if(mode!="auto"||busy||closing||session!=null) return;
+            if(wifi!=null||mode!="auto"||busy||closing||session!=null) return;
             try
             {
                 string name="";
                 int port=await Task.Run(()=>Endpoints.FindVpn(out name));
-                if(mode!="auto"||busy||closing||session!=null||Editing) return;
+                if(wifi!=null||mode!="auto"||busy||closing||session!=null||Editing) return;
                 if(port>0) ShowSource(name,port);
                 else T("Details").Text="Включите VPN или выберите его адаптер в настройках.";
             }
-            catch{if(!closing) Say("Выберите порт или адаптер в настройках.",true);}
+            catch{if(!closing && wifi==null && !busy && session==null) Say("Выберите порт или адаптер в настройках.",true);}
         }
         void ShowSource(string name, int port)
         {
@@ -215,24 +279,43 @@ namespace DimoboxLink
         void Render()
         {
             bool on=session!=null;
+            bool usingWifi=wifi!=null;
+            C<Border>("WifiCard").Visibility=Editing ? Visibility.Collapsed : Visibility.Visible;
+            C<CheckBox>("OnlyQuattro").IsEnabled=B("WifiButton").IsEnabled=CanChangeWifi;
+            B("WifiButton").Content=usingWifi?"Обычный режим":"Выбрать Wi-Fi";
+            B("WifiButton").ToolTip=on?"Сначала остановите Link. Quattro останется включённым.":
+                usingWifi?"Вернуться к обычным настройкам. Статистика Wi-Fi сохранится.":"Отдельный счётчик Wi-Fi без автоостановки по объёму.";
+            T("WifiTitle").Text=usingWifi?"Wi-Fi без лимита Link":"Режим Wi-Fi";
+            T("WifiHint").Text=!usingWifi?"Работает в разных сетях Wi-Fi без привязки к роутеру. Отдельный сервер и подписка Link не нужны.":
+                OnlyQuattro?"Только локальный прокси Quattro. При его отключении или смене Wi-Fi Link остановится.":
+                "Без отдельного сервера. Используются маршруты и DNS Windows, включая активный VPN. При смене Wi-Fi Link остановится.";
+            C<CheckBox>("OnlyQuattro").Visibility=usingWifi?Visibility.Visible:Visibility.Collapsed;
+            B("Edit").Visibility=C<Expander>("Costs").Visibility=usingWifi?Visibility.Collapsed:Visibility.Visible;
+            T("TrafficTitle").Text=usingWifi?"Трафик Link по Wi-Fi":"Трафик Link";
             B("Launch").IsEnabled=!busy&&!Editing&&!budget.Full;
             B("Start").Content=on?"Остановить Link":"Включить прокси";
             B("Start").IsEnabled=!busy&&!Editing&&(on||!budget.Full);
             B("Test").IsEnabled=!busy&&!Editing&&!checking&&!budget.Full;
+            B("Geo").IsEnabled=B("Test").IsEnabled;
             B("Test").Content=checking ? "Проверка…" : "Проверить";
-            B("Edit").IsEnabled=!busy&&!on;
+            B("Edit").IsEnabled=!busy&&!checking&&!on&&!usingWifi;
             B("Edit").ToolTip=on?"Сначала остановите Link. Ваш VPN останется включённым.":null;
             C<Ellipse>("Dot").Fill=Paint(on?"#66E2C3":"#A7BBCD");
             T("State").Text=on?"Прокси Link включён":busy?"Подключение…":budget.Full?"Передача остановлена":"Link выключен";
             T("RouteName").Text=on?session.Name:mode=="dimobox"?"Dimobox VPN Client":mode=="local"?"SOCKS5 на этом ПК":mode=="ssh"?"Свой сервер SSH":mode=="tun"?"Адаптер VPN":"Автопоиск VPN";
             T("Details").Text=on?session.Detail:mode=="local"?"Порт VPN   127.0.0.1:"+value:
                 mode=="ssh" && value==""?"Заново укажите узел в настройках.":"Включите VPN в его обычном приложении.";
-            bool warp=mode=="warp" || mode=="sidewarp";
+            if(usingWifi && !on)
+            {
+                T("RouteName").Text=wifi.Quattro?"Wi-Fi через Quattro VPN":"Wi-Fi через Windows";
+                T("Details").Text="При каждом запуске Link проверит текущую сеть Wi-Fi.";
+            }
+            bool warp=!usingWifi && (mode=="warp" || mode=="sidewarp");
             if(warp && !on){
                 T("RouteName").Text=mode=="warp" ? "Cloudflare WARP" : "WARP в Dimobox VPN";
                 T("Details").Text=mode=="warp" ? "Только локальный SOCKS5 службы WARP." : "Только локальный порт Dimobox 10810.";
             }
-            B("Test").ToolTip=warp ? "Проверка WARP на www.cloudflare.com через Link" : "HTTPS-запрос к example.org через Link";
+            B("Test").ToolTip=warp ? "Проверка WARP на www.cloudflare.com через Link" : "HTTPS-запрос к detectportal.firefox.com через Link";
         }
 
         async Task Action(string intent)
@@ -242,7 +325,11 @@ namespace DimoboxLink
             if(session==null)
             {
                 busy=true; Render();
-                var s=starting=new Session(mode,value,budget);
+                var s=starting=wifi==null ? new Session(mode,value,budget) : new Session(wifi.Mode,"",budget);
+                if(wifi!=null) s.AcceptMetered = () => w.Dispatcher.Invoke(() =>
+                    !closing && MessageBox.Show(w,
+                    "Windows отмечает сеть как лимитную или не знает её тариф. В режиме Wi-Fi Link продолжит передачу при любом объёме. Возможны расходы по тарифу оператора. Продолжить этот сеанс?",
+                    "Проверка сети Wi-Fi",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes);
                 try
                 {
                     await Task.Run(()=>s.Start());
@@ -262,16 +349,23 @@ namespace DimoboxLink
                 try {session.Browser(); Say("Работает только отдельное окно Edge. После остановки Link откройте новое окно через эту кнопку.");}
                 catch(Exception){Say("Не удалось открыть Edge. Можно задать адрес SOCKS5 Link в другом приложении.",true);}
             }
-            else if(intent=="test")
+            else if(intent=="test" || intent=="geo")
             {
                 Session active=session;
                 checking=true; Render();
                 try
                 {
-                    string result=await Task.Run(()=>active.Check(false));
-                    if(session==active) Say(result,!result.StartsWith("Проверка пройдена"));
+                    if(intent=="geo") T("Location").Text="Запрос к Cloudflare через Link…";
+                    string result=await Task.Run(()=>intent=="geo" ? active.WarpCheck(true) : active.Check(false));
+                    if(session==active) {
+                        if(intent=="geo") T("Location").Text=result.Replace("Проверка пройдена. ","");
+                        else Say(result,!result.StartsWith("Проверка пройдена"));
+                    }
                 }
-                catch{if(session==active) Say("Не удалось запустить проверку HTTPS.",true);}
+                catch{if(session==active) {
+                    if(intent=="geo") T("Location").Text="Страна выхода не определена.";
+                    else Say("Не удалось запустить проверку HTTPS.",true);
+                }}
                 finally{checking=false;Render();}
             }
             else Say("Задайте адрес SOCKS5 Link в нужном приложении или откройте Edge InPrivate.");
@@ -291,7 +385,9 @@ namespace DimoboxLink
             {
                 budget.Tick();
                 if(session!=null && (budget.Full || !session.Available()))
-                    Stop(budget.Full ? "Достигнут порог. Link остановлен." : "VPN недоступен. Link остановлен без переключения на прямое соединение.");
+                    Stop(budget.Full ? "Достигнут порог. Link остановлен." : wifi!=null ?
+                        (wifi.Quattro?"Wi-Fi или Quattro недоступны. Link остановлен.":"Сеть Wi-Fi сменилась или недоступна. Запустите Link заново.") :
+                        "VPN недоступен. Link остановлен без переключения на прямое соединение.");
                 if(budget.Failed) Say("Счётчик недоступен. Link остановлен.",true);
                 if(++ticks%15==0 && !Editing && session==null && !busy) DetectLater();
                 Meter();
@@ -308,6 +404,16 @@ namespace DimoboxLink
             T("Month").Text=DateTime.Now.ToString("MMMM yyyy",ru);
             T("Rate").Text=mbps.ToString("0.0");
             T("Active").Text=session==null?"0":session.Router.Active.ToString();
+            T("Breakdown").Text=session==null?"Включите Link для учёта трафика сеанса.":session.Router.Summary;
+            if(session==null) T("Location").Text="Проверка отправит один запрос через Link в Cloudflare.";
+            C<Grid>("Track").Visibility=wifi==null ? Visibility.Visible : Visibility.Collapsed;
+            if(wifi!=null)
+            {
+                T("Max").Text="за месяц";
+                T("Info").Text="Отдельный счётчик без автоостановки. Раздача с телефона может расходовать мобильный пакет.";
+                T("Info").Foreground=Paint("#135F55");
+                return;
+            }
             T("Max").Text="из "+(budget.Limit/Budget.GB)+" ГБ за месяц";
             bool near=used>=budget.Limit*.8;
             T("Info").Text=(near?"Использовано "+(100d*used/budget.Limit).ToString("0.#")+"%. ":"")+
@@ -324,10 +430,15 @@ namespace DimoboxLink
         }
         void Preview(string file)
         {
-            string name;
-            int port=Endpoints.FindVpn(out name);
-            if(port>0)ShowSource(name,port);
+            if(file.Contains("wifi") || file.Contains("normal"))
+            {
+                wifi=file.Contains("wifi") ? new WifiProfile(file.Contains("wifiq")) : null;
+                C<CheckBox>("OnlyQuattro").IsChecked=wifi!=null && wifi.Quattro;
+                budget=wifi==null ? normal : WifiBudget();
+                Render(); Meter();
+            }
             if(file.Contains("options")) Edit();
+            if(file.Contains("diag")) C<Expander>("Diagnostics").IsExpanded=true;
             if(file.Contains("cost")) C<Expander>("Costs").IsExpanded=true;
             var view=(FrameworkElement)w.Content;
             view.Measure(new Size(630,1300));

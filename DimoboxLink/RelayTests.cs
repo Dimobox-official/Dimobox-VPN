@@ -148,6 +148,7 @@ namespace DimoboxLink
                     Check(Read(browser, 4).SequenceEqual(new byte[] { 1, 2, 3, 4 }), "Download limit");
                     ExpectEnd(browser);
                     Check(budget.Remaining == 0, "Bidirectional accounting");
+                    Check(relay.Up == 3 && relay.Down == 4 && relay.Summary.Contains("443 — 1"), "Traffic summary");
                 }
             }
         }
@@ -196,6 +197,32 @@ namespace DimoboxLink
             }
         }
 
+        // A proxy that vanishes during negotiation must not receive the destination.
+        static void CheckLostOwner(TcpListener server)
+        {
+            int present=1;
+            using (var relay=new Relay(Port(server),n=>n,n=>{}))
+            using (var client=new TcpClient())
+            {
+                relay.AllowConnect=()=>Volatile.Read(ref present)==1;
+                var browser=Connect(client,relay.Start());
+                Send(browser,5,1,0);
+                Check(Read(browser,2).SequenceEqual(new byte[] {5,0}),"SOCKS method");
+                Send(browser,DomainRequest());
+                Check(SpinWait.SpinUntil(server.Pending, TimeoutMs),"Missing upstream");
+                using(var proxy=server.AcceptTcpClient())
+                {
+                    proxy.ReceiveTimeout=proxy.SendTimeout=TimeoutMs;
+                    var stream=proxy.GetStream();
+                    Check(Read(stream,3).SequenceEqual(new byte[] {5,1,0}),"Unexpected greeting");
+                    Volatile.Write(ref present,0);
+                    Send(stream,5,0);
+                    Check(Read(browser,10)[1]==2,"Policy change ignored");
+                    ExpectEnd(stream);
+                }
+            }
+        }
+
         static void CheckSharedLimit(TcpListener server)
         {
             var budget = new Budget(2);
@@ -234,6 +261,7 @@ namespace DimoboxLink
                 Check(!first.Pending(), "Request reached previous proxy");
                 CheckRejection(second, first);
                 CheckUnsupported(first);
+                CheckLostOwner(first);
                 CheckSharedLimit(second);
                 Console.WriteLine("PASS: SOCKS5 domains, IPv4/IPv6, disposal, switch, shared quota, no UDP or fallback");
                 return 0;

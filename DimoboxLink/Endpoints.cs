@@ -12,7 +12,7 @@ namespace DimoboxLink
     internal static class Endpoints
     {
         private const int DefaultPort = 16757;
-        private const int ProbeMillis = 950;
+        private const int ProbeMillis = 2200;
 
         [DllImport("iphlpapi.dll", ExactSpelling = true)]
         private static extern uint GetExtendedTcpTable([Out] byte[] table, ref int size,
@@ -95,6 +95,11 @@ namespace DimoboxLink
         internal static int FindQuattro()
         {
             string unused;
+            int port = FindKnown(true, out unused);
+            if (port != 0) return port;
+            // A busy local tunnel can time out during the SOCKS greeting.
+            // Retry once from a fresh owner table, never try another VPN.
+            System.Threading.Thread.Sleep(300);
             return FindKnown(true, out unused);
         }
 

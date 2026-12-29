@@ -5,7 +5,7 @@
 #include <commdlg.h>
 #include <fcntl.h>
 #include <io.h>
-#define APP L"Dimobox VPN Client"
+#define APP L"Dimobox VPN 5.1.0"
 static HWND win,profiles,portbox;
 static HFONT font,big;
 static char *source;
@@ -26,6 +26,7 @@ static int stopAfter;
 #include "capture.h"
 #include "settings50.h"
 #include "tray.h"
+#include "dashboard510.h"
 static void apply(char*buf){
  Profile *tmp=calloc(512,sizeof(Profile));if(!tmp){say(L"Недостаточно памяти.");return;}
  int bad=0,n=starts(strip(buf),"[Interface]")?wgparse(buf,tmp):getprofiles(buf,tmp,&bad);
@@ -59,6 +60,7 @@ static void import(char*buf){
  else {int old=count;count=0;apply(s);if(count){free(source);source=NULL;}else count=old;enable();}
  free(buf);
 }
+#include "input510.h"
 #include "links50.h"
 static void clip(void){
  char*buf=NULL;
@@ -85,9 +87,9 @@ static void action(int id){
  if(id<1||!usable(id))return;
 
  if(id==16){if(DialogBoxW(GetModuleHandleW(NULL),MAKEINTRESOURCEW(500),win,prefs50)==1)say(L"Настройки автозапуска сохранены.");return;}
- if(id==14||id==15){tools50(id);return;}
+ if(id==14||id==15){switch505(2);return;}
  if(id==13){extra(13);return;}
- if(id==12){zMenu();return;}
+ if(id==12){switch505(3);return;}
  if(id==11){if(DialogBoxW(GetModuleHandleW(NULL),MAKEINTRESOURCEW(200),win,routeDlg)==1)say(tapMode?L"Режим TAP выбран. Подключите профиль.":L"Выбран локальный прокси.");return;}
  if(id==1)clip();
  else if(id==2)loadfile(0);
@@ -107,10 +109,10 @@ static void action(int id){
   if(h)CloseHandle(h);else{testing=0;say(L"Не удалось начать проверку.");}
  }else extra(id);
 }
-static HFONT face(int sz,int weight){return CreateFontW(-sz,0,0,0,weight,0,0,0,DEFAULT_CHARSET,0,0,ANTIALIASED_QUALITY,0,L"Tahoma");}
+static HFONT face(int sz,int weight){return CreateFontW(-sz,0,0,0,weight,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,LOBYTE(LOWORD(GetVersion()))<6?L"Tahoma":L"Segoe UI");}
 static LRESULT CALLBACK proc(HWND wnd,UINT msg,WPARAM wp,LPARAM lp){
  if(msg==WM_CREATE){
-  win=wnd;font=face(14,400);big=face(21,700);mid=face(14,700);small=face(12,400);
+  win=wnd;fonts510();
   bg=CreateSolidBrush(NAVY);
 
 
@@ -118,7 +120,8 @@ static LRESULT CALLBACK proc(HWND wnd,UINT msg,WPARAM wp,LPARAM lp){
 
 
 
-  profiles=control(L"LISTBOX",L"",0,20,225,580,listHeight506(),WS_TABSTOP|LBS_OWNERDRAWFIXED|LBS_HASSTRINGS|LBS_NOINTEGRALHEIGHT|LBS_NOTIFY|WS_VSCROLL);
+  RECT list=list510();
+  profiles=control(L"LISTBOX",L"",0,list.left,list.top,list.right-list.left,list.bottom-list.top,WS_TABSTOP|LBS_OWNERDRAWFIXED|LBS_HASSTRINGS|LBS_NOINTEGRALHEIGHT|LBS_NOTIFY|WS_VSCROLL);
   SendMessageW(profiles,LB_SETITEMHEIGHT,0,45);ShowWindow(profiles,SW_HIDE);
   portbox=control(L"EDIT",L"10808",11,492,210,75,20,ES_CENTER|ES_NUMBER|WS_TABSTOP);
   ShowWindow(portbox,SW_HIDE);SendMessageW(portbox,EM_LIMITTEXT,5,0);
@@ -149,7 +152,7 @@ static LRESULT CALLBACK proc(HWND wnd,UINT msg,WPARAM wp,LPARAM lp){
  if(msg==WM_PAINT){paint(wnd);return 0;}
  if(msg==WM_SETCURSOR&&LOWORD(lp)==HTCLIENT&&hot>0){SetCursor(LoadCursor(NULL,IDC_HAND));return TRUE;}
  if(msg==WM_CAPTURECHANGED){armed=0;return 0;}
- if(msg==WM_LBUTTONDOWN){POINT p={(short)LOWORD(lp),(short)HIWORD(lp)};armed=hit(p);SetCapture(wnd);return 0;}
+ if(msg==WM_LBUTTONDOWN){POINT p={(short)LOWORD(lp),(short)HIWORD(lp)};SetFocus(wnd);focus510=0;armed=hit(p);SetCapture(wnd);InvalidateRect(wnd,NULL,FALSE);return 0;}
  if(msg==WM_LBUTTONUP){POINT p={(short)LOWORD(lp),(short)HIWORD(lp)};int id=armed;armed=0;ReleaseCapture();if(id==hit(p))click505(id);return 0;}
  if(msg==WM_TIMER&&wp==1){
   for(int k=0;k<2;k++)if(!(GetAsyncKeyState(VK_F9+k)&0x8000))held50[k]=0;
@@ -174,7 +177,7 @@ static LRESULT CALLBACK proc(HWND wnd,UINT msg,WPARAM wp,LPARAM lp){
   return 0;
  }
  if(msg==WM_COMMAND&&profiles&&(HWND)lp==profiles&&HIWORD(wp)==LBN_DBLCLK&&idle()){action(4);return 0;}
- if(msg==WM_COMMAND&&profiles&&(HWND)lp==profiles&&HIWORD(wp)==LBN_SELCHANGE&&!testing&&!activeUI){int idx=SendMessageW(profiles,LB_GETCURSEL,0,0);if(idx>=0&&idx<count&&(ms[idx]==-1||ms[idx]<=-4))say(checkReason(ms[idx]));}
+ if(msg==WM_COMMAND&&profiles&&(HWND)lp==profiles&&HIWORD(wp)==LBN_SELCHANGE&&!testing&&!activeUI){int idx=SendMessageW(profiles,LB_GETCURSEL,0,0);if(idx>=0&&idx<count&&(ms[idx]==-1||ms[idx]<=-4))say(checkReason(ms[idx]));InvalidateRect(wnd,NULL,FALSE);return 0;}
  if(msg==WM_APP+46){zReport((int)wp);return 0;}
  if(msg==WM_APP+2&&wp<(WPARAM)count){
   ms[wp]=(int)lp;if((int)lp>=0)tested++;wchar_t s[120];swprintf(s,120,L"Проверка HTTPS   ·   %d из %d   ·   успешных ответов %d",(int)wp+1,count,tested);say(s);
@@ -198,7 +201,7 @@ static LRESULT CALLBACK proc(HWND wnd,UINT msg,WPARAM wp,LPARAM lp){
  if(msg==WM_CLOSE&&registering){say(L"Завершается настройка WARP. Дождитесь ответа перед закрытием.");return 0;}
  if(msg==WM_CLOSE&&testing){cancel=1;say(L"Прерываю тест. Закройте окно после завершения проверки.");return 0;}
  if(msg==WM_ENDSESSION&&wp)tapOff();
- if(msg==WM_DESTROY){close507(&sideWarp);close507(&sideTail);DeleteObject(bg);DeleteObject(font);DeleteObject(big);DeleteObject(mid);DeleteObject(small);if(movie50)stop50(0);for(int i=0;i<2;i++)if(keys50[i])UnregisterHotKey(wnd,50+i);trayRemove();zStop();stopBridge();boxstop();halt();PostQuitMessage(0);return 0;}
+ if(msg==WM_DESTROY){close507(&sideWarp);close507(&sideTail);DeleteObject(bg);DeleteObject(font);DeleteObject(big);DeleteObject(mid);DeleteObject(small);DeleteObject(hero510);if(movie50)stop50(0);for(int i=0;i<2;i++)if(keys50[i])UnregisterHotKey(wnd,50+i);trayRemove();zStop();stopBridge();boxstop();halt();PostQuitMessage(0);return 0;}
  if(msg==WM_APP+1){
   char*url=(char*)wp,*buf=(char*)lp;fetching=0;
   if(buf){int old=count;count=0;apply(buf);if(count){free(source);source=url;url=NULL;}else count=old;free(buf);}
@@ -268,8 +271,8 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE prev,LPSTR args,int show){
  }
  if(!initnet()){MessageBoxW(NULL,L"Ошибка TLS или не найден cacert.pem.",APP,MB_ICONERROR);return 1;} 
  if(!strncmp(args,"--tpws",6)&&strlen(args)==7&&args[6]>='0'&&args[6]<='2')return zServe(args[6]-'0');
- zChoice=prefRead46();if(zChoice>=3&&!flowAvailable())zChoice=0;
- DWORD len=GetModuleFileNameW(NULL,base,MAX_PATH);if(!len||len>=MAX_PATH)return 1;*wcsrchr(base,92)=0;if(EQ(args,"--flow-menu-test")){
+ if(!initFolder510(prefRead46()))return 1;
+ if(EQ(args,"--flow-menu-test")){
  if(!flowAvailable()||FLOW_COUNT!=24)return 1;
  for(int k=0;k<FLOW_COUNT;k++){
   zChoice=k+3;HMENU m=zBuild50();HMENU s=GetSubMenu(m,1);
@@ -279,13 +282,17 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE prev,LPSTR args,int show){
  }
  return 0;
  }if(EQ(args,"--test"))return selftest(0);if(EQ(args,"--offline"))return selftest(1);WNDCLASSW c={0};c.hIcon=LoadIconW(h,MAKEINTRESOURCEW(1));c.lpfnWndProc=proc;c.hInstance=h;c.hCursor=LoadCursor(NULL,IDC_ARROW);c.hbrBackground=(HBRUSH)(COLOR_BTNFACE+1);c.lpszClassName=L"DimoboxVPNClientXP";RegisterClassW(&c);
- compact50=GetSystemMetrics(SM_CYSCREEN)<=480;
-
- RECT size={0,0,620,compact50?416:462};DWORD style=WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_CLIPCHILDREN;AdjustWindowRect(&size,style,0);
- HWND wnd=CreateWindowW(c.lpszClassName,APP,style,(GetSystemMetrics(SM_CXSCREEN)-size.right+size.left)/2,max(0,(GetSystemMetrics(SM_CYSCREEN)-size.bottom+size.top-30)/2),size.right-size.left,size.bottom-size.top,NULL,NULL,h,NULL);
- if(!wnd)return 1;if(opening&&!acceptLink50(deep,strlen(deep)+1))say(L"Ссылка не поддерживается или зашифрована. Нужен открытый URL.");int autorun=startup50(args);ShowWindow(wnd,autorun&&inTray?SW_HIDE:SW_SHOW);MSG m;
+ RECT work={0,0,GetSystemMetrics(SM_CXSCREEN),GetSystemMetrics(SM_CYSCREEN)};
+ SystemParametersInfoW(SPI_GETWORKAREA,0,&work,0);
+ DWORD style=WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_CLIPCHILDREN;
+ RECT edges={0};AdjustWindowRect(&edges,style,0);
+ size510(work.right-work.left-edges.right+edges.left,work.bottom-work.top-edges.bottom+edges.top);
+ RECT size={0,0,width510,height510};AdjustWindowRect(&size,style,0);
+ HWND wnd=CreateWindowW(c.lpszClassName,APP,style,work.left+max(0,(work.right-work.left-size.right+size.left)/2),work.top+max(0,(work.bottom-work.top-size.bottom+size.top)/2),size.right-size.left,size.bottom-size.top,NULL,NULL,h,NULL);
+ if(!wnd)return 1;if(EQ(args,"--zapret-panel"))switch505(3);
+ if(opening&&!acceptLink50(deep,strlen(deep)+1))say(L"Ссылка не поддерживается или зашифрована. Нужен открытый URL.");int autorun=startup50(args);ShowWindow(wnd,autorun&&inTray?SW_HIDE:SW_SHOW);MSG m;
  while(GetMessageW(&m,NULL,0,0)>0)if(m.message==WM_KEYDOWN&&m.wParam==VK_F8)trayMenu();
- else if(m.message==WM_KEYDOWN&&(m.hwnd==wnd||m.hwnd==profiles)&&(GetKeyState(VK_CONTROL)&0x8000)&&m.wParam>='1'&&m.wParam<='3')switch505(m.wParam-'1');
+ else if(m.message==WM_KEYDOWN&&(m.hwnd==wnd||m.hwnd==profiles)&&key510(&m))continue;
  else if(m.message==WM_KEYDOWN&&m.hwnd==profiles&&m.wParam==VK_RETURN)action(4);else if(!(peerWnd&&IsDialogMessageW(peerWnd,&m))&&!IsDialogMessageW(wnd,&m)){TranslateMessage(&m);DispatchMessageW(&m);}return 0;
 }
 

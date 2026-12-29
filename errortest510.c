@@ -1,0 +1,44 @@
+/* Local negative-path harness. It never creates or elevates a child process. */
+#include <winsock2.h>
+#include <windows.h>
+static DWORD reason;
+static int notices,attempts;
+static BOOL WINAPI fakeStartup(LPCWSTR file,LPWSTR cmd,LPSECURITY_ATTRIBUTES a,LPSECURITY_ATTRIBUTES b,BOOL inherit,DWORD flags,LPVOID env,LPCWSTR dir,LPSTARTUPINFOW start,LPPROCESS_INFORMATION pi){
+ attempts++;SetLastError(reason);return FALSE;
+}
+static int WINAPI captureNotice(HWND parent,LPCWSTR text,LPCWSTR title,UINT flags){
+ notices++;return IDNO;
+}
+#define WinMain DisabledMain
+#define CreateProcessW fakeStartup
+#define MessageBoxW captureNotice
+#include "client.c"
+#undef MessageBoxW
+#undef CreateProcessW
+#undef WinMain
+int main(void){
+ win=CreateWindowW(L"STATIC",L"",0,0,0,0,0,NULL,NULL,GetModuleHandleW(NULL),NULL);
+ if(!win)return 1;
+ int reset=0,restored=0;
+ for(int j=3;j<27;j++){
+  base[0]=0;
+  // v5.0.9 equivalent after reading Mode, before determining the executable directory
+  zChoice=j;if(zChoice>=3&&!flowAvailable())zChoice=0;
+  if(!zChoice)reset++;
+  if(!initFolder510(j))return 2;
+  if(zChoice==j)restored++;
+ }
+ printf("Control experiment: previous order reset %d/24, new restored %d/24\n",reset,restored);
+ if(reset!=24||restored!=24)return 3;
+ const struct {DWORD code;const wchar_t*word;} cases[]={{740,L"UAC"},{2,L"файл"},{126,L"DLL"},{193,L"формат"},{577,L"подпись"}};
+ DWORD before,after;GetProcessHandleCount(GetCurrentProcess(),&before);
+ for(int i=0;i<100;i++){
+  reason=cases[i%5].code;notices=attempts=0;
+  if(zLaunch()||zJob||zProc||zRunning||notices!=1||attempts!=1)return 4;
+  if(!wcsstr(note,cases[i%5].word))return 5;
+  if(reason==740&&(!wcsstr(note,L"740")||!wcsstr(note,L"tpws")))return 6;
+ }
+ GetProcessHandleCount(GetCurrentProcess(),&after);
+ printf("100 simulated launch failures (740, 2, 126, 193, 577) OK, handle counts %lu -> %lu\n",before,after);
+ return after>before+2?7:0;
+}

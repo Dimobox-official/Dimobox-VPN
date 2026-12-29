@@ -116,7 +116,7 @@ static void trayCommand505(int id,int warp){
    if(GetFileAttributesW(native)!=INVALID_FILE_ATTRIBUTES)lstrcpyW(path,native);
   }
   if((INT_PTR)ShellExecuteW(win,L"open",path,NULL,dir,SW_SHOWNORMAL)<=32)
-   MessageBoxW(win,L"Проверьте установку модуля Link. Для запуска без .NET выберите режим Win32 в меню «Сервисы» через F8.",APP,MB_ICONWARNING);
+   MessageBoxW(win,L"Проверьте установку модуля Link. Для запуска без .NET нажмите «Win32» в разделе «Сервисы».",APP,MB_ICONWARNING);
   return;
  }
  if(id>=151&&id<=157)parallelCommand507(id);
@@ -163,32 +163,3 @@ static HMENU parent505(HMENU menu,UINT cmd){
  }
  return NULL;
 }
-static void click505(int id){
- if(id==26){trayCommand505(158,0);return;}
- if(id<1)return;
- if(id==23||id==24){parallelCommand507(id+128);return;}
- if(id==25){
-  HMENU m=parallelMenu507();POINT pt={rects[id].left,rects[id].bottom};ClientToScreen(win,&pt);
-  int n=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,pt.x,pt.y,0,win,NULL);DestroyMenu(m);trayCommand505(n,0);return;
- }
- if(id>=18&&id<=20){switch505(id-18);return;}
- if(id==21||id==22){trayCommand505(id==21?126:127,0);enable();return;}
- if(id!=7&&id!=8&&id!=16&&id!=17){action(id);return;}
- int warp=0;HMENU root=trayBuild50(&warp),m=NULL;
- if(id==17){
-  m=CreatePopupMenu();
-  item50(m,121,L"Вставить ссылку или подписку",usable(1));
-  item50(m,122,L"Выбрать файл…",usable(2));
- }else m=parent505(root,id==7?129:id==8?105:117);
- POINT p={rects[id].left,rects[id].bottom};ClientToScreen(win,&p);
- int n=m?TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,win,NULL):0;
- if(id==17)DestroyMenu(m);
- DestroyMenu(root);trayCommand505(n,warp);enable();
-}
-
-
-
-
-
-
-

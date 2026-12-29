@@ -74,6 +74,6 @@ static void setupWarp(void){
 static int addDevice(Profile*p){
  int i=0;while(i<count&&(arr[i].proto!=WG||strcmp(arr[i].priv,p->priv)))i++;
  if(i==count){if(count>=512)return 0;arr[i]=*p;ms[i]=-3;count++;
- SendMessageW(profiles,LB_ADDSTRING,0,(LPARAM)L"Cloudflare WARP");ShowWindow(profiles,SW_SHOW);}
- SendMessageW(profiles,LB_SETCURSEL,i,0);return 1;
+ SendMessageW(profiles,LB_ADDSTRING,0,(LPARAM)L"Cloudflare WARP");}
+ SendMessageW(profiles,LB_SETCURSEL,i,0);switch505(0);return 1;
 }

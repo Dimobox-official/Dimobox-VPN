@@ -15,10 +15,13 @@ namespace DimoboxLink
         long used, committed, ceiling = 45 * GB;
         bool hard = true, failed;
 
-        internal Budget(string path, Func<DateTime> now)
+        internal readonly bool CountOnly;
+        internal Budget(string path, Func<DateTime> now, bool countOnly = false)
         {
             file = path;
             clock = now;
+            CountOnly = countOnly;
+            hard = !countOnly;
             month = Period();
             Directory.CreateDirectory(Path.GetDirectoryName(file));
             if (File.Exists(file))
@@ -29,6 +32,7 @@ namespace DimoboxLink
                     !long.TryParse(fields[2], out ceiling) || ceiling < GB ||
                     ceiling > GB * 99999 || !bool.TryParse(fields[3], out hard))
                     throw new InvalidDataException("Проверьте файл счётчика.");
+                if (countOnly) hard = false;
                 committed = used;
                 Advance();
             }
@@ -97,6 +101,7 @@ namespace DimoboxLink
         }
         internal void Configure(int gigabytes, bool stop)
         {
+            if (CountOnly) throw new InvalidOperationException("У счётчика Wi-Fi нет порога.");
             if (gigabytes < 1 || gigabytes > 99999) throw new ArgumentOutOfRangeException();
             lock (gate) { ceiling = GB * gigabytes; hard = stop; Write(used); }
         }

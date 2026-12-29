@@ -22,6 +22,13 @@ namespace DimoboxLink
         private TcpListener listener;
         private bool disposed;
         private long failed;
+        private long up, down, web, tls, other;
+        internal long Up { get { return Interlocked.Read(ref up); } }
+        internal long Down { get { return Interlocked.Read(ref down); } }
+        internal string Summary {
+            get { return string.Format("Получено {0:N0} Б   ·   Отправлено {1:N0} Б\nTCP по портам назначения    443 — {2}    80 — {3}    Прочие — {4}",
+                Down, Up, Interlocked.Read(ref tls), Interlocked.Read(ref web), Interlocked.Read(ref other)); }
+        }
         // Set only before Start. An adapter route replaces the local SOCKS
         // upstream completely. Never retry a failed route in another mode.
         internal Func<Socket, byte[], Task<byte[]>> AdapterConnect;
@@ -271,6 +278,12 @@ namespace DimoboxLink
                 catch (SocketException) { reply = Failure(5); }
                 catch (IOException) { reply = Failure(1); }
                 catch (InvalidDataException) { reply = Failure(1); }
+                if (reply[1] == 0) {
+                    int port = request[request.Length-2]*256 + request[request.Length-1];
+                    if (port == 443) Interlocked.Increment(ref tls);
+                    else if (port == 80) Interlocked.Increment(ref web);
+                    else Interlocked.Increment(ref other);
+                }
             }
             await SendAllAsync(browser, reply).ConfigureAwait(false);
             return reply[1] == 0;
@@ -282,10 +295,12 @@ namespace DimoboxLink
             if (AdapterConnect != null)
                 return await AdapterConnect(upstream, request).ConfigureAwait(false);
             await upstream.ConnectAsync(IPAddress.Loopback, upstreamPort).ConfigureAwait(false);
+            if (AllowConnect != null && !AllowConnect()) return Failure(2);
             await SendAllAsync(upstream, new byte[] { 5, 1, 0 }).ConfigureAwait(false);
             var header = new byte[4];
             await ReadAllAsync(upstream, header, 0, 2).ConfigureAwait(false);
             if (header[0] != 5 || header[1] != 0) return Failure(1);
+            if (AllowConnect != null && !AllowConnect()) return Failure(2);
             await SendAllAsync(upstream, request).ConfigureAwait(false);
             await ReadAllAsync(upstream, header, 0, 4).ConfigureAwait(false);
             if (header[0] != 5 || header[2] != 0 || header[1] > 8) return Failure(1);
@@ -317,6 +332,8 @@ namespace DimoboxLink
                     {
                         sent = await target.SendAsync(new ArraySegment<byte>(buffer, offset, allowed),
                             SocketFlags.None).ConfigureAwait(false);
+                        if (source == pair.Browser) Interlocked.Add(ref up, sent);
+                        else Interlocked.Add(ref down, sent);
                     }
                     finally
                     {
