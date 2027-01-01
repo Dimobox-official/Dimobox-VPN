@@ -34,7 +34,7 @@ try {
         '-DCJSON_NESTING_LIMIT=16',"-I$mb\include","-I$src","-L$mb\library")
     $libs = @("$src\cJSON.c","$work\ui.o",'-liphlpapi','-lshell32','-lmbedtls','-lmbedx509',
         '-lmbedcrypto','-lws2_32','-ladvapi32','-lcrypt32','-lcomdlg32','-lgdi32','-lpsapi')
-    foreach ($test in 'uitest510','dialogtest510','errortest510') {
+    foreach ($test in 'uitest510','dialogtest510','errortest510','subscriptiontest511') {
         & $gcc @common "$PSScriptRoot\$test.c" @libs -o "$work\$test.exe"
         if ($LASTEXITCODE) { throw "Build failed for $test" }
         if ($test -eq 'uitest510') {

@@ -87,36 +87,3 @@ static int validhost(const char*h){
  if(!*h||strlen(h)>253)return 0;
  while(*h){if(!isalnum((unsigned char)*h)&&*h!='.'&&*h!='-')return 0;h++;}return 1;
 }
-static char *fetch(const char *url){
- if(!starts(url,"https://")||strlen(url)>8192||strpbrk(url," \t\r\n\\"))return NULL;
- char host[256],req[8900];const char *base=url+8,*path=strchr(base,'/');if(!path||path==base||path-base>253)return NULL;
- memcpy(host,base,path-base);host[path-base]=0;int port=443;char *sep=strchr(host,':');
- if(sep){*sep++=0;char *end;long v=strtol(sep,&end,10);if(*end||v<1||v>65535)return NULL;port=v;}
- if(!validhost(host))return NULL;
- snprintf(req,sizeof req,"GET %.*s HTTP/1.1\r\nHost: %.*s\r\nUser-Agent: DimoboxVPNClient/1.0\r\nAccept: */*\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n",(int)strcspn(path,"#"),path,(int)(path-base),base);
- TLS*t=dial(host,port,host);if(!t)return NULL;
- char *buf=calloc(1,CAP+32769);int n=0,r=0;if(!buf||!tlswrite(t,req,strlen(req)))goto bad;
- while(n<CAP+32768&&(r=tlsread(t,buf+n,CAP+32768-n))>0)n+=r;
- if((r<0&&r!=MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY)||n>=CAP+32768||memchr(buf,0,n))goto bad;
- char *data=strstr(buf,"\r\n\r\n");if(!data||data-buf>32768||(!starts(buf,"HTTP/1.1 200 ")&&!starts(buf,"HTTP/1.0 200 ")))goto bad;
- *data=0;data+=4;int chunked=0,len=-1;
- for(char *p=strstr(buf,"\r\n");p;p=strstr(p,"\r\n")){
-  p+=2;if(starts(p,"Transfer-Encoding: chunked"))chunked=1;
-  if(starts(p,"Content-Length:"))len=atoi(p+15);
- }
- if(chunked){
-  char *end=buf+n,*src=data,*dest=data;for(;;){
-   char *line=strstr(src,"\r\n");if(!line||line==src||!isxdigit((unsigned char)*src))goto bad;
-   unsigned long z=strtoul(src,NULL,16);src=line+2;
-   if(z>CAP||end-src<(int)z+2||src[z]!='\r'||src[z+1]!='\n')goto bad;
-   if(!z)break;memmove(dest,src,z);dest+=z;src+=z+2;
-  }*dest=0;
- }else if(len!=-1&&len!=buf+n-data)goto bad;
- if(strlen(data)>CAP)goto bad;
- memmove(buf,data,strlen(data)+1);drop(t);return buf;
-bad:drop(t);free(buf);return NULL;
-}
-
-
-
-

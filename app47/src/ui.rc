@@ -4,8 +4,8 @@
 #pragma code_page(65001)
 #include <windows.h>
 1 VERSIONINFO
- FILEVERSION 5,1,0,0
- PRODUCTVERSION 5,1,0,0
+ FILEVERSION 5,1,1,0
+ PRODUCTVERSION 5,1,1,0
  FILEOS VOS_NT_WINDOWS32
  FILETYPE VFT_APP
 BEGIN
@@ -15,11 +15,11 @@ BEGIN
   BEGIN
    VALUE "CompanyName", "Dimobox\0"
    VALUE "FileDescription", "Dimobox VPN\0"
-   VALUE "FileVersion", "5.1.0.0\0"
+   VALUE "FileVersion", "5.1.1.0\0"
    VALUE "InternalName", "DimoboxVPNClient\0"
    VALUE "OriginalFilename", "DimoboxVPNClient.exe\0"
    VALUE "ProductName", "Dimobox VPN\0"
-   VALUE "ProductVersion", "5.1.0\0"
+   VALUE "ProductVersion", "5.1.1\0"
   END
  END
  BLOCK "VarFileInfo"
@@ -70,5 +70,30 @@ BEGIN
  DEFPUSHBUTTON "Применить",IDOK,57,54,76,19
  PUSHBUTTON "Отмена",IDCANCEL,140,54,67,19
 END
+820 DIALOGEX 0,0,307,200
+STYLE DS_CENTER | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Dimobox VPN   /   Подписка по HTTPS"
+FONT 9, "Tahoma"
+BEGIN
+ LTEXT "Проверьте адрес сервера подписки", -1,12,10,283,12
+ EDITTEXT 821,12,24,283,36,ES_MULTILINE | ES_READONLY | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+ LTEXT "Продолжайте, только если доверяете провайдеру.",823,12,65,283,23
+ AUTOCHECKBOX "Отправить ID приложения (X-HWID)",822,12,90,283,15,WS_TABSTOP
+ LTEXT "Для подписок с привязкой к устройству. Этот ID может занять одно место в лимите устройств. Для каждого сервера у Dimobox свой постоянный ID. Серийные номера и MAC-адрес не отправляются.",-1,12,109,283,55
+ PUSHBUTTON "Загрузить",IDOK,109,171,101,19
+ DEFPUSHBUTTON "Отмена",IDCANCEL,216,171,79,19
+END
 #include "input510.rc"
 #include "compat.rc"
+830 DIALOGEX 0,0,320,278
+STYLE DS_CENTER | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Dimobox VPN   /   Проверка Zapret"
+FONT 9,"Tahoma"
+BEGIN
+ LTEXT "",831,12,10,296,34,SS_NOPREFIX
+ EDITTEXT 832,12,46,296,155,ES_MULTILINE | ES_READONLY | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+ LTEXT "Проверка не запускает драйвер и ничего не отправляет. В отчёте нет путей, имени пользователя, IP-адреса, ключей или ID подписки.",-1,12,209,296,32
+ PUSHBUTTON "Обновить",833,12,247,70,20
+ PUSHBUTTON "Копировать отчёт",834,98,247,119,20
+ DEFPUSHBUTTON "Закрыть",IDCANCEL,233,247,75,20
+END

@@ -116,27 +116,53 @@ static int parse(char *s,Profile*p){
  return tls||p->reality;
 }
 static int unpack(char*s){
- if(strstr(s,"://"))return 1;
- char*d=s;
- for(char*p=s;*p;p++)if(!isspace((unsigned char)*p))*d++=*p=='-'?'+':*p=='_'?'/':*p;
- while((d-s)%4)*d++='=';*d=0;
- size_t n;unsigned char*raw=malloc(CAP+1);if(!raw)return 0;
- int ok=!mbedtls_base64_decode(raw,CAP,&n,(unsigned char*)s,d-s)&&n>0&&!memchr(raw,0,n);
- if(ok){memcpy(s,raw,n);s[n]=0;}free(raw);return ok;
+ if(!s)return 0;
+ size_t len=strlen(s);if(!len||len>CAP)return 0;
+ // A leading comment can contain a support URL even before a Base64 body.
+ const char*body=s;
+ for(;;){
+  while(isspace((unsigned char)*body))body++;
+  if(!strncmp(body,"\xef\xbb\xbf",3)){body+=3;continue;}
+  if(*body!='#')break;
+  body+=strcspn(body,"\r\n");
+ }
+ if(!*body)return 0;
+ if(strstr(body,"://")){
+  if(body!=s)memmove(s,body,strlen(body)+1);
+  return 1;
+ }
+ // The caller may own exactly strlen(s)+1 bytes. Pad and decode off-buffer.
+ size_t size=len+3+len;
+ unsigned char*encoded=malloc(size);if(!encoded)return 0;
+ unsigned char*raw=encoded+len+3;
+ size_t used=0,n=0;
+ for(const char*p=body;*p;p++)if(!isspace((unsigned char)*p))
+  encoded[used++]=*p=='-'?'+':*p=='_'?'/':(unsigned char)*p;
+ while(used%4)encoded[used++]='=';
+ int ok=!mbedtls_base64_decode(raw,len,&n,encoded,used)&&n>0&&!memchr(raw,0,n);
+ if(ok){
+  size_t skip=n>=3&&!memcmp(raw,"\xef\xbb\xbf",3)?3:0;
+  if(n==skip)ok=0;
+  else{memcpy(s,raw+skip,n-skip);s[n-skip]=0;}
+ }
+ SecureZeroMemory(encoded,size);free(encoded);return ok;
 }
-static int getprofiles(char*src,Profile*arr,int*bad){
+static int getprofilelines511(char*src,Profile*arr,int*bad){
  int count=0;*bad=0;
- if(!strncmp(src,"\xef\xbb\xbf",3))src+=3;
- if(!unpack(src))return 0;
- if(!strncmp(src,"\xef\xbb\xbf",3))src+=3;
  for(char*s=src;s&&*s;){
   char*e=strpbrk(s,"\r\n");if(e)*e++=0;
+  while(isspace((unsigned char)*s))s++;
+  if(!strncmp(s,"\xef\xbb\xbf",3))s+=3;
   while(isspace((unsigned char)*s))s++;
   char*d=s+strlen(s);while(d>s&&isspace((unsigned char)d[-1]))*--d=0;
   if(*s&&*s!='#'){
    char*v=unwrap(s);if(v&&count<512&&parse(v,arr+count))count++;else (*bad)++;
   }s=e;
  }return count;
+}
+static int getprofiles(char*src,Profile*arr,int*bad){
+ *bad=0;
+ return unpack(src)?getprofilelines511(src,arr,bad):0;
 }
 
 

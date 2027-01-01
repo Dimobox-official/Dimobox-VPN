@@ -160,7 +160,7 @@ static void sidebar510(HDC d){
   focusRect510(d,id);
  }
  if(d){
-  printAt(d,small,DIM,0,height510-36,rail510,24,L"VPN   5.1.0",DT_CENTER);
+  printAt(d,small,DIM,0,height510-36,rail510,24,L"VPN   5.1.1",DT_CENTER);
   if(!compact50)printAt(d,small,DIM,0,height510-60,rail510,22,L"Ctrl + 1 – 6",DT_CENTER);
   printAt(d,big,INK,left510,0,span510-200,top510,pages510[page505],0);
  }
@@ -391,23 +391,29 @@ static int hit(POINT p){
  for(int j=0;j<num510;j++){int id=ids510[j];if(valid510[id]&&PtInRect(rects+id,p))return id;}
  return -1;
 }
-static void diagnostics510(void){
- wchar_t text[1024],dir[MAX_PATH+96],ver[48];OSVERSIONINFOW os={sizeof os};
- GetVersionExW(&os);swprintf(ver,48,L"%lu.%lu  (%lu)",os.dwMajorVersion,os.dwMinorVersion,os.dwBuildNumber);
- BOOL wow=0;typedef BOOL(WINAPI *wowFn)(HANDLE,PBOOL);
- wowFn isWow=(wowFn)GetProcAddress(GetModuleHandleW(L"kernel32.dll"),"IsWow64Process");
- if(isWow)isWow(GetCurrentProcess(),&wow);
- const wchar_t*names[]={L"winws2.exe",L"cygwin1.dll",L"WinDivert.dll",wow?L"WinDivert64.sys":L"WinDivert32.sys"};
- flowReady510=flowAvailable();
- swprintf(text,1024,L"Windows %ls  /  %ls\n\nЗапуск Flowseal   •   %ls\n",ver,wow?L"x64":L"x86",
-  flowReady510?L"компонент найден":L"нужны Windows 7+ и комплект Flowseal");
- for(int i=0;i<4;i++){
-  swprintf(dir,MAX_PATH+96,L"%ls\\Flowseal\\bin\\%ls",base,names[i]);
-  DWORD attr=GetFileAttributesW(dir);
-  wcscat(text,names[i]);wcscat(text,attr!=INVALID_FILE_ATTRIBUTES&&!(attr&FILE_ATTRIBUTE_DIRECTORY)?L"   •   найден\n":L"   •   отсутствует\n");
+#include "zreport511.h"
+static Report zapReport511;
+static INT_PTR CALLBACK zapDialog511(HWND h,UINT m,WPARAM wp,LPARAM lp){
+ (void)lp;
+ if(m==WM_INITDIALOG||(m==WM_COMMAND&&LOWORD(wp)==833)){
+  makeReport(base,511,environment(),&zapReport511);
+  add(&zapReport511,L"\r\nВыбран %ls %d. Состояние — %ls.\r\n",zChoice>=3?L"Flowseal":L"tpws",
+   zChoice>=3?zChoice-2:zChoice+1,zRunning==2?L"запущен":zRunning?L"запуск":L"остановлен");
+  if(*zFailure511)add(&zapReport511,L"Последняя попытка — %ls\r\n",zFailure511);
+  SetDlgItemTextW(h,831,zapReport511.summary);SetDlgItemTextW(h,832,zapReport511.text);
+  SetDlgItemTextW(h,834,L"Копировать отчёт");return TRUE;
  }
- wcscat(text,L"\nПроверяется наличие файлов. Подпись и загрузка драйвера проверяются Windows при запуске. Для локального tpws системный драйвер не требуется.");
- MessageBoxW(win,text,L"Dimobox   /   Проверка комплекта Zapret",MB_OK|MB_ICONINFORMATION);
+ if(m==WM_COMMAND&&LOWORD(wp)==834){
+  if(copyReport(h,&zapReport511))SetDlgItemTextW(h,834,L"Скопировано");
+  else MessageBoxW(h,L"Не удалось скопировать. Выделите текст отчёта вручную.",APP,MB_ICONINFORMATION);
+  return TRUE;
+ }
+ if(m==WM_CLOSE||(m==WM_COMMAND&&LOWORD(wp)==IDCANCEL)){EndDialog(h,0);return TRUE;}
+ return FALSE;
+}
+static void diagnostics510(void){
+ flowReady510=flowAvailable();
+ if(DialogBoxW(GetModuleHandleW(NULL),MAKEINTRESOURCEW(830),win,zapDialog511)==-1)say(L"Не удалось открыть проверку Zapret.");
 }
 static void admin510(void){
  if(!idle()||count||tg||zRunning||zTesting||sideWarp.process||sideTail.process||movie50||registering||peerWnd){

@@ -71,18 +71,27 @@ static unsigned __stdcall zWorker(void*arg){
 fail:put(c,(unsigned char*)"\5\1\0\1\0\0\0\0\0\0",10);
 done:if(up)drop(up);closesocket(c);InterlockedDecrement(&zClients);return 0;
 }
+// The parent can read the failing operation and Winsock code without a log file.
+enum { ZSOCKET511=1, ZOPTION511, ZBIND511, ZLISTEN511, ZACCEPT511 };
+static int zSocketFailure511(SOCKET fd,int stage){
+ int err=WSAGetLastError();
+ if(fd!=INVALID_SOCKET)closesocket(fd);
+ return 0x5a000000|(stage<<16)|(err&0xffff);
+}
 static int zServe(int mode){
  zMode=mode;
  SOCKET fd=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);int opt=1;
+ if(fd==INVALID_SOCKET)return zSocketFailure511(fd,ZSOCKET511);
  struct sockaddr_in a={0};a.sin_family=AF_INET;a.sin_addr.s_addr=htonl(INADDR_LOOPBACK);a.sin_port=htons(10809);
- if(fd==INVALID_SOCKET||setsockopt(fd,SOL_SOCKET,SO_EXCLUSIVEADDRUSE,(char*)&opt,sizeof opt)||bind(fd,(void*)&a,sizeof a)||listen(fd,32))return 2;
+ if(setsockopt(fd,SOL_SOCKET,SO_EXCLUSIVEADDRUSE,(char*)&opt,sizeof opt))return zSocketFailure511(fd,ZOPTION511);
+ if(bind(fd,(void*)&a,sizeof a))return zSocketFailure511(fd,ZBIND511);
+ if(listen(fd,32))return zSocketFailure511(fd,ZLISTEN511);
  for(;;){
-  SOCKET s=accept(fd,NULL,NULL);if(s==INVALID_SOCKET)break;
+  SOCKET s=accept(fd,NULL,NULL);if(s==INVALID_SOCKET)return zSocketFailure511(fd,ZACCEPT511);
   if(InterlockedIncrement(&zClients)>96){InterlockedDecrement(&zClients);closesocket(s);continue;}
   HANDLE h=(HANDLE)_beginthreadex(NULL,0,zWorker,(void*)(uintptr_t)s,0,NULL);
   if(h)CloseHandle(h);else{closesocket(s);InterlockedDecrement(&zClients);}
  }
- closesocket(fd);return 3;
 }
 static TLS*zLocalPair(void){
  SOCKET fd=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);int opt=1;

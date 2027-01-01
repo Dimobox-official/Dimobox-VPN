@@ -1,0 +1,41 @@
+#pragma code_page(65001)
+#include <windows.h>
+1 ICON "dimobox-vpn.ico"
+#include "compat.rc"
+1 VERSIONINFO
+ FILEVERSION 1,0,0,0
+ PRODUCTVERSION 1,0,0,0
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "041904B0"
+  BEGIN
+   VALUE "CompanyName", "Dimobox\0"
+   VALUE "FileDescription", "Проверка комплекта Zapret\0"
+   VALUE "FileVersion", "1.0.0.0\0"
+   VALUE "ProductName", "Dimobox Zapret Check\0"
+   VALUE "ProductVersion", "1.0\0"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x419, 1200
+ END
+END
+100 DIALOGEX 0,0,322,315
+STYLE DS_CENTER | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Dimobox   /   Проверка Zapret"
+FONT 9,"Tahoma"
+BEGIN
+ LTEXT "Выберите установленную версию Dimobox VPN", -1,12,10,296,12
+ COMBOBOX 101,12,25,194,108,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+ PUSHBUTTON "Выбрать клиент…",104,212,23,98,17
+ LTEXT "",103,12,48,298,35,SS_NOPREFIX
+ EDITTEXT 102,12,84,298,146,ES_MULTILINE | ES_READONLY | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+ LTEXT "Проверка не запускает клиент, драйвер или прокси. Отчёт не содержит путей, имени пользователя, IP-адреса и ключей. Ничего не отправляется автоматически.",-1,12,238,298,36
+ PUSHBUTTON "Обновить",106,12,283,66,21
+ DEFPUSHBUTTON "Копировать отчёт",105,110,283,114,21
+ PUSHBUTTON "Закрыть",IDCANCEL,230,283,80,21
+END

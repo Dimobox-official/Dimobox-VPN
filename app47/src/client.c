@@ -5,7 +5,7 @@
 #include <commdlg.h>
 #include <fcntl.h>
 #include <io.h>
-#define APP L"Dimobox VPN 5.1.0"
+#define APP L"Dimobox VPN 5.1.1"
 static HWND win,profiles,portbox;
 static HFONT font,big;
 static char *source;
@@ -27,37 +27,14 @@ static int stopAfter;
 #include "settings50.h"
 #include "tray.h"
 #include "dashboard510.h"
-static void apply(char*buf){
- Profile *tmp=calloc(512,sizeof(Profile));if(!tmp){say(L"Недостаточно памяти.");return;}
- int bad=0,n=starts(strip(buf),"[Interface]")?wgparse(buf,tmp):getprofiles(buf,tmp,&bad);
- if(n){
-  SendMessageW(profiles,LB_RESETCONTENT,0,0);count=n;memcpy(arr,tmp,sizeof arr);
-  switch505(0);for(int i=0;i<n;i++){ms[i]=-3;wchar_t text[380];swprintf(text,380,L"%d.  %hs:%d    /    %ls",i+1,arr[i].host,arr[i].port,labeltype(&arr[i]));SendMessageW(profiles,LB_ADDSTRING,0,(LPARAM)text);}
-  SendMessageW(profiles,LB_SETCURSEL,0,0);
-  wchar_t text[220];swprintf(text,220,L"Загружено профилей: %d. Пропущено: %d. Список хранится в памяти.",n,bad);say(text);
- }else say(L"Нет совместимых ключей. Прежний список сохранён.");
- SecureZeroMemory(tmp,sizeof arr);free(tmp);
-}
-static unsigned __stdcall loadurl(void*p){
- char*url=p,*response=fetch(url);PostMessageW(win,WM_APP+1,(WPARAM)url,(LPARAM)response);return 0;
-}
-static void update(char*url){
- if(!url||strlen(url)>8192||!starts(url,"https://")){say(L"Ожидается HTTPS-ссылка.");return;}
- const char*slash=strchr(url+8,'/');if(!slash||slash-url>264||memchr(url+8,'@',slash-url-8)){say(L"Некорректный адрес подписки.");return;}
- char host[280]={0};memcpy(host,url+8,slash-url-8);
- wchar_t prompt[440];swprintf(prompt,440,L"Получить подписку с %hs по HTTPS? Доверяйте только своему провайдеру.",host);
- if(MessageBoxW(win,prompt,APP,MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION)!=IDYES||!idle())return;
- char*copy=strdup(url);if(!copy)return;fetching=1;say(L"Загрузка подписки по HTTPS…");
- HANDLE h=(HANDLE)_beginthreadex(NULL,0,loadurl,copy,0,NULL);
- if(h)CloseHandle(h);else{free(copy);fetching=0;say(L"Не удалось начать загрузку.");}
-}
+#include "subscription511.h"
 static void import(char*buf){
  if(!buf)return;
  char*s=buf;if(!strncmp(s,"\xef\xbb\xbf",3))s+=3;while(isspace((unsigned char)*s))s++;char*end=s+strlen(s);while(end>s&&isspace((unsigned char)end[-1]))*--end=0;
  if(!strchr(s,'\n'))s=unwrap(s);
  if(!s||starts(s,"happ://crypt")||starts(s,"v2raytun://crypt"))say(L"Зашифрованная ссылка. Попросите у провайдера открытый URL подписки.");
  else if(starts(s,"https://")&&!strchr(s,'\n'))update(s);
- else {int old=count;count=0;apply(s);if(count){free(source);source=NULL;}else count=old;enable();}
+ else {if(apply511(s,NULL)){forgetURL511(source);source=NULL;sourceWithID511=0;}enable();}
  free(buf);
 }
 #include "input510.h"
@@ -202,12 +179,7 @@ static LRESULT CALLBACK proc(HWND wnd,UINT msg,WPARAM wp,LPARAM lp){
  if(msg==WM_CLOSE&&testing){cancel=1;say(L"Прерываю тест. Закройте окно после завершения проверки.");return 0;}
  if(msg==WM_ENDSESSION&&wp)tapOff();
  if(msg==WM_DESTROY){close507(&sideWarp);close507(&sideTail);DeleteObject(bg);DeleteObject(font);DeleteObject(big);DeleteObject(mid);DeleteObject(small);DeleteObject(hero510);if(movie50)stop50(0);for(int i=0;i<2;i++)if(keys50[i])UnregisterHotKey(wnd,50+i);trayRemove();zStop();stopBridge();boxstop();halt();PostQuitMessage(0);return 0;}
- if(msg==WM_APP+1){
-  char*url=(char*)wp,*buf=(char*)lp;fetching=0;
-  if(buf){int old=count;count=0;apply(buf);if(count){free(source);source=url;url=NULL;}else count=old;free(buf);}
-  else say(L"Ошибка HTTPS. Проверьте адрес, дату, сертификат и доступ к сети. Перенаправления не поддерживаются.");
-  free(url);enable();return 0;
- }
+ if(msg==WM_APP+1){finishSubscription511((Subscription511*)lp);return 0;}
  return DefWindowProcW(wnd,msg,wp,lp);
 }
 static int testNew(void){

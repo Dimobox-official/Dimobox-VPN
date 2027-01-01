@@ -40,5 +40,17 @@ int main(void){
  }
  GetProcessHandleCount(GetCurrentProcess(),&after);
  printf("100 simulated launch failures (740, 2, 126, 193, 577) OK, handle counts %lu -> %lu\n",before,after);
+ if(!wcsstr(zFailure511,L"577"))return 8;
+ zChoice=1;
+ WSASetLastError(WSAENETDOWN);
+ DWORD err=zSocketFailure511(INVALID_SOCKET,ZSOCKET511);
+ if(!zDescribe511(err,0,zFailure511)||!wcsstr(zFailure511,L"10050")||wcsstr(zFailure511,L"занят"))return 9;
+ if(zDescribe511(err,1,zFailure511)||zDescribe511(2,0,zFailure511))return 10;
+ WSASetLastError(WSAEADDRINUSE);
+ if(!zDescribe511(zSocketFailure511(INVALID_SOCKET,ZBIND511),0,zFailure511)||!wcsstr(zFailure511,L"10048"))return 11;
+ say(L"private.invalid/test");
+ HWND d=CreateDialogW(GetModuleHandleW(NULL),MAKEINTRESOURCEW(830),win,zapDialog511);
+ if(!d||!GetDlgItem(d,834)||!wcsstr(zapReport511.text,L"10048")||wcsstr(zapReport511.text,L"private.invalid")||wcsstr(zapReport511.text,base))return 12;
+ DestroyWindow(d);puts("Zapret report, Windows/Winsock error distinction and privacy OK");
  return after>before+2?7:0;
 }

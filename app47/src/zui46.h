@@ -44,6 +44,22 @@ static void zStop(void){
  zRunning=0;
 }
 static DWORD zStarted510;
+// Keep only fixed labels and numeric errors, never the main status line.
+static wchar_t zFailure511[280];
+static int zDescribe511(DWORD code,int flow,wchar_t *s){
+ unsigned stage=(code>>16)&255,err=code&65535;
+ if(flow||(code>>24)!=0x5a||stage<1||stage>ZACCEPT511)return 0;
+ const wchar_t*steps[]={L"",L"создание сокета",L"настройка сокета",L"привязка порта",L"ожидание подключений",L"приём подключения"};
+ const wchar_t*hint=L"Проверьте состояние сети Windows.";
+ switch(err){
+ case WSAEADDRINUSE:hint=L"Порт 10809 занят. Проверьте, не запущена ли вторая копия tpws.";break;
+ case WSAEACCES:hint=L"Windows запретила доступ к сокету. Порт может быть зарезервирован.";break;
+ case WSAEADDRNOTAVAIL:case WSAENETDOWN:case WSANOTINITIALISED:case WSASYSNOTREADY:
+ hint=L"Локальная сеть TCP/IP недоступна. Повторите запуск после инициализации сети Windows.";break;
+ }
+ swprintf(s,280,L"tpws %d, %ls. Ошибка Winsock %u. %ls",zChoice+1,steps[stage],err,hint);
+ return 1;
+}
 static int zError510(const wchar_t*text){
  say(text);MessageBoxW(win,text,L"Dimobox VPN   /   Zapret",MB_OK|MB_ICONWARNING);
  return 0;
@@ -106,13 +122,13 @@ failed:{
   wchar_t text[512],systemText[240]={0};
   if(!hint&&FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM|FORMAT_MESSAGE_IGNORE_INSERTS,NULL,err,0,systemText,240,NULL))hint=systemText;
   swprintf(text,512,L"%ls. Ошибка Windows %lu. %ls",stage,err,hint?hint:L"Повторите запуск и проверьте журнал приложений Windows.");
-  return zError510(text);
+  swprintf(zFailure511,280,L"%ls %d. %ls. Ошибка Windows %lu.",flow?L"Flowseal":L"tpws",flow?zChoice-2:zChoice+1,stage,err); return zError510(text);
  }
 }
 #include "flow504.h"
-static int zLaunch(void){
+static int zLaunch(void){ zFailure511[0]=0;
  if(zChoice>=3)return flowLaunch();
- if(tcpLocal(10809,60))return zError510(L"Порт 10809 уже занят. Проверьте, не запущена ли другая копия локального tpws.");
+ if(tcpLocal(10809,60)){lstrcpyW(zFailure511,L"tpws. Порт 10809 уже занят. Проверьте, не запущена ли другая копия локального tpws.");return zError510(zFailure511);}
  wchar_t file[MAX_PATH],cmd[64];DWORD len=GetModuleFileNameW(NULL,file,MAX_PATH);
  if(!len||len>=MAX_PATH)return zError510(L"Не удалось определить путь к Dimobox. Проверьте длину пути установки.");
  swprintf(cmd,64,L"DimoboxVPNClient.exe --tpws%d",zChoice);
@@ -124,6 +140,11 @@ static void zPoll(void){
   DWORD code=0;int flow=zChoice>=3,early=GetTickCount()-zStarted510<5000;
   int known=GetExitCodeProcess(zProc,&code);zStop();
   if(!known){say(L"Zapret завершился. Не удалось прочитать код выхода.");return;}
+  if(zDescribe511(code,flow,zFailure511)){
+   if(early)zError510(zFailure511);else say(zFailure511);
+   return;
+  }
+  swprintf(zFailure511,280,L"%ls %d. Код выхода %lu (0x%08lX).",flow?L"Flowseal":L"tpws",flow?zChoice-2:zChoice+1,code,code);
   const wchar_t*hint=zLoaderHint510(code,flow);
   if(!hint&&!flow&&code==2)hint=L"Не удалось открыть локальный порт 10809. Возможно, он уже занят.";
   if(!hint&&!flow&&code==3)hint=L"Локальный прокси перестал принимать подключения.";
