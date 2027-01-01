@@ -93,7 +93,7 @@ int main(int argc,char**argv){
   }
   DeleteObject(font);DeleteObject(big);DeleteObject(mid);DeleteObject(small);DeleteObject(hero510);
  }
- int actions[]={1,2,3,4,5,6,9,11,40,41,42,43,44,45,46,47,48,49,50,51,53,54,56,104,105,107,108,109,110,111,112,113,114,115,116,117,118,119,120,124,126,127,128,129,130,151,152,153,154,155,156,157,158,159,530};
+ int actions[]={1,2,3,4,5,6,9,11,40,41,42,43,44,45,46,47,48,49,50,51,53,54,56,57,104,105,107,108,109,110,111,112,113,114,115,116,117,118,119,120,124,126,127,128,129,130,151,152,153,154,155,156,157,158,159,530};
  for(int i=0;i<sizeof actions/sizeof actions[0];i++)if(!visits[actions[i]]){printf("Missing button %d\n",actions[i]);return 19;}
  for(int i=0;i<FLOW_COUNT;i++)if(!visits[500+i])return 20;
  DestroyWindow(win);DeleteObject(bg);

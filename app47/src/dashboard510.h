@@ -160,7 +160,7 @@ static void sidebar510(HDC d){
   focusRect510(d,id);
  }
  if(d){
-  printAt(d,small,DIM,0,height510-36,rail510,24,L"VPN   5.1.1",DT_CENTER);
+  printAt(d,small,DIM,0,height510-36,rail510,24,L"VPN   5.1.2",DT_CENTER);
   if(!compact50)printAt(d,small,DIM,0,height510-60,rail510,22,L"Ctrl + 1 – 6",DT_CENTER);
   printAt(d,big,INK,left510,0,span510-200,top510,pages510[page505],0);
  }
@@ -261,7 +261,7 @@ typedef struct {int id;const wchar_t*text;int active;int style;} Cmd510;
 static void group510(HDC d,int j,int total,const wchar_t* title,const wchar_t* hint,Cmd510 a,Cmd510 b,Cmd510 c){
  int l=left510,w=span510,step=(bottom510-top510+7)/total,y=top510+j*step,cy=y+(step-7)/2;
  int n=c.id?3:b.id?2:1,tw=mini510?96:width510>=850?123:104,bw=tw*n,h=min(37,step-16);
- int x=l+w-bw-(mini510?8:14);
+ if(b.id==57)bw=mini510?290:332; int x=l+w-bw-(mini510?8:14);
  if(d){
   tile(d,(RECT){l,y,l+w,y+step-7},16,SURFACE,OUTLINE);
   int pos=l+(mini510?11:20);
@@ -270,7 +270,7 @@ static void group510(HDC d,int j,int total,const wchar_t* title,const wchar_t* h
   if(both)printAt(d,small,DIM,pos,cy+3,x-pos-7,19,hint,0);
  }
  Cmd510 cs[]={a,b,c};
- for(int i=0;i<n;i++)btn510(d,cs[i].id,col510(x,cy-h/2,bw,h,i,n,6),cs[i].text,cs[i].active,cs[i].style);
+ for(int i=0;i<n;i++)btn510(d,cs[i].id,b.id==57?(RECT){x+(i?118:0),cy-h/2,x+(i?bw:112),cy-h/2+h}:col510(x,cy-h/2,bw,h,i,n,6),cs[i].text,cs[i].active,cs[i].style);
 }
 #define CMD(i,s) (Cmd510){i,L##s,1,0}
 #define GO(i,s,e,k) (Cmd510){i,s,e,k}
@@ -321,8 +321,8 @@ static void pageRows510(HDC d){
     GO(1,L"Вставить",idle(),0),GO(2,L"Файл",idle(),0),GO(40,L"Вручную",idle(),0));
   group510(d,2,6,L"Подписка",L"Заново загрузить текущий список",
     GO(3,L"Обновить",usable(3),0),GO(41,L"WireGuard",idle(),0),NONE510);
-  group510(d,3,6,L"Автозапуск",L"Выберите компоненты при входе в Windows",
-    CMD(117,"Настроить"),NONE510,NONE510);
+  group510(d,3,6,L"Запуск и журнал",logFile512?L"Идёт запись действий в TXT":L"Запись выключена",
+    CMD(117,"Автозапуск"),GO(57,logFile512?L"Остановить запись":L"Логировать действия",1,logFile512?3:0),NONE510);
   group510(d,4,6,L"Состояние",L"Последнее сообщение и сетевые модули",
     CMD(51,"Подробнее"),CMD(54,"Диагностика"),NONE510);
   group510(d,5,6,L"Сеанс Dimobox",L"Внешние VPN работают независимо",
@@ -397,6 +397,7 @@ static INT_PTR CALLBACK zapDialog511(HWND h,UINT m,WPARAM wp,LPARAM lp){
  (void)lp;
  if(m==WM_INITDIALOG||(m==WM_COMMAND&&LOWORD(wp)==833)){
   makeReport(base,511,environment(),&zapReport511);
+  log512(L"Проверка Zapret. Совпало %d из 4, отсутствует %d, другая разрядность %d, изменено %d",zapReport511.checks,zapReport511.missing,zapReport511.mismatch,zapReport511.changed);
   add(&zapReport511,L"\r\nВыбран %ls %d. Состояние — %ls.\r\n",zChoice>=3?L"Flowseal":L"tpws",
    zChoice>=3?zChoice-2:zChoice+1,zRunning==2?L"запущен":zRunning?L"запуск":L"остановлен");
   if(*zFailure511)add(&zapReport511,L"Последняя попытка — %ls\r\n",zFailure511);
@@ -432,9 +433,27 @@ static void details510(void){
  tg==2?L"работает":tg?L"запуск":L"выключен",sideWarp.process?L"запущен":L"выключен",sideTail.process?L"запущен":L"выключен");
  MessageBoxW(win,text,L"Dimobox   /   Состояние",MB_OK|MB_ICONINFORMATION);
 }
+static void toggleLog512(void){
+ if(logFile512){logClose512();say(L"Журнал сохранён.");return;}
+ SYSTEMTIME t;GetLocalTime(&t);
+ wchar_t file[MAX_PATH];
+ swprintf(file,MAX_PATH,L"Dimobox-%04d%02d%02d-%02d%02d%02d.txt",t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond);
+ OPENFILENAMEW o={0};o.lStructSize=sizeof o;o.hwndOwner=win;
+ o.lpstrFilter=L"Журнал действий (*.txt)\0*.txt\0\0";o.lpstrDefExt=L"txt";
+ o.lpstrFile=file;o.nMaxFile=MAX_PATH;o.lpstrTitle=L"Журнал Dimobox — выберите новый TXT-файл. Автоматической отправки нет";
+ o.Flags=OFN_EXPLORER|OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST|OFN_DONTADDTORECENT|OFN_NOTESTFILECREATE;
+ if(!GetSaveFileNameW(&o)){if(CommDlgExtendedError())MessageBoxW(win,L"Не удалось открыть окно сохранения.",APP,MB_ICONWARNING);return;}
+ if(!logOpen512(file)){MessageBoxW(win,L"Укажите новое имя .txt на локальном диске. Существующие файлы не перезаписываются.",APP,MB_ICONWARNING);return;}
+ Environment e=environment();
+ log512(L"Windows %ls %ls, сборка %d.%d.%d, BFE — %ls",windowsName(e),archNames[e.native],e.major,e.minor,e.build,bfeTags[e.bfe]);
+ log512(L"Выбран %ls %d",zChoice>=3?L"Flowseal":L"tpws",zChoice>=3?zChoice-2:zChoice+1);
+ say(L"Запись в TXT начата. Остановить её можно в настройках.");
+}
 static void click505(int id){
  if(id<1||id>=540)return;
  dashboard510(NULL);if(!valid510[id])return;
+ if(id==57){toggleLog512();enable();InvalidateRect(win,NULL,FALSE);return;}
+ if(logFile512){if(id>=500&&id<524)log512(L"Выбран профиль Flowseal %d",id-499);else log512(L"Кнопка %d — %ls",id,caption510[id]);}
  if(id>=30&&id<=35){switch505(id-30);return;}
  if(id==53){switch505(3);return;}
  if(id==40)manualInput510();

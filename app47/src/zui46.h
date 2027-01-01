@@ -38,7 +38,7 @@ static int auto46(int set){
  int f=startFlags50(-1);
  return set<0?!!(f&2):startFlags50(set?(f?f|2:130):f&~2);
 }
-static void zStop(void){
+static void zStop(void){ if(zProc)log512(L"Zapret. Завершение процесса");
  if(zJob){if(legacy50())TerminateJobObject(zJob,0);CloseHandle(zJob);zJob=NULL;}
  if(zProc){WaitForSingleObject(zProc,1200);CloseHandle(zProc);zProc=NULL;}
  zRunning=0;
@@ -122,13 +122,13 @@ failed:{
   wchar_t text[512],systemText[240]={0};
   if(!hint&&FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM|FORMAT_MESSAGE_IGNORE_INSERTS,NULL,err,0,systemText,240,NULL))hint=systemText;
   swprintf(text,512,L"%ls. Ошибка Windows %lu. %ls",stage,err,hint?hint:L"Повторите запуск и проверьте журнал приложений Windows.");
-  swprintf(zFailure511,280,L"%ls %d. %ls. Ошибка Windows %lu.",flow?L"Flowseal":L"tpws",flow?zChoice-2:zChoice+1,stage,err); return zError510(text);
+  swprintf(zFailure511,280,L"%ls %d. %ls. Ошибка Windows %lu.",flow?L"Flowseal":L"tpws",flow?zChoice-2:zChoice+1,stage,err); log512(L"%ls",zFailure511);return zError510(text);
  }
 }
 #include "flow504.h"
-static int zLaunch(void){ zFailure511[0]=0;
+static int zLaunch(void){ log512(L"Запуск %ls %d",zChoice>=3?L"Flowseal":L"tpws",zChoice>=3?zChoice-2:zChoice+1); zFailure511[0]=0;
  if(zChoice>=3)return flowLaunch();
- if(tcpLocal(10809,60)){lstrcpyW(zFailure511,L"tpws. Порт 10809 уже занят. Проверьте, не запущена ли другая копия локального tpws.");return zError510(zFailure511);}
+ if(tcpLocal(10809,60)){lstrcpyW(zFailure511,L"tpws. Порт 10809 уже занят. Проверьте, не запущена ли другая копия локального tpws.");log512(L"%ls",zFailure511);return zError510(zFailure511);}
  wchar_t file[MAX_PATH],cmd[64];DWORD len=GetModuleFileNameW(NULL,file,MAX_PATH);
  if(!len||len>=MAX_PATH)return zError510(L"Не удалось определить путь к Dimobox. Проверьте длину пути установки.");
  swprintf(cmd,64,L"DimoboxVPNClient.exe --tpws%d",zChoice);
@@ -141,7 +141,7 @@ static void zPoll(void){
   int known=GetExitCodeProcess(zProc,&code);zStop();
   if(!known){say(L"Zapret завершился. Не удалось прочитать код выхода.");return;}
   if(zDescribe511(code,flow,zFailure511)){
-   if(early)zError510(zFailure511);else say(zFailure511);
+   log512(L"%ls",zFailure511);if(early)zError510(zFailure511);else say(zFailure511);
    return;
   }
   swprintf(zFailure511,280,L"%ls %d. Код выхода %lu (0x%08lX).",flow?L"Flowseal":L"tpws",flow?zChoice-2:zChoice+1,code,code);
@@ -150,11 +150,11 @@ static void zPoll(void){
   if(!hint&&!flow&&code==3)hint=L"Локальный прокси перестал принимать подключения.";
   if(!hint&&flow&&(code||early))hint=L"Нажмите «Проверка» на вкладке Zapret. Проверьте наличие файлов, права и загрузку драйвера WinDivert.";
   wchar_t s[512];swprintf(s,512,L"%ls завершился. Код %lu (0x%08lX). %ls",flow?L"Flowseal":L"tpws",code,code,hint?hint:L"");
-  if(early)zError510(s);else say(s);
+  log512(L"%ls",zFailure511);if(early)zError510(s);else say(s);
   return;
  }
- if(zChoice>=3){if(zRunning==1){zRunning=2;wchar_t s[140];swprintf(s,140,L"Flowseal запущен • %ls",flowProfiles[zChoice-3].title);say(s);}return;}
- if(zRunning==1&&tcpLocal(10809,80)){zRunning=2;say(L"Локальный tpws готов. SOCKS5 127.0.0.1:10809 для TCP 80 и 443.");}
+ if(zChoice>=3){if(zRunning==1){zRunning=2;log512(L"Flowseal. Процесс запущен");wchar_t s[140];swprintf(s,140,L"Flowseal запущен • %ls",flowProfiles[zChoice-3].title);say(s);}return;}
+ if(zRunning==1&&tcpLocal(10809,80)){zRunning=2;log512(L"tpws. Локальный порт готов");say(L"Локальный tpws готов. SOCKS5 127.0.0.1:10809 для TCP 80 и 443.");}
 }
 static volatile LONG zCancel;
 static int zCodes[3][2];static DWORD zTimes[3];
@@ -202,7 +202,7 @@ static void zCommand50(int id){
  if(id==530){MessageBoxW(win,L"Flowseal 2.0.0 использует winws2 и системный драйвер WinDivert. Нужны Windows 7 или новее и права администратора. На вкладке Zapret нажмите «Проверка», затем при необходимости «Права UAC». Выберите профиль и нажмите «Запустить».\n\nПравила затрагивают все приложения. Смена активного профиля перезапускает процесс. Тест HTTPS не проверяет звонки и видео. Автозапуск не повышает права. Для локального tpws системный драйвер не нужен.",L"Zapret",MB_OK|MB_ICONINFORMATION);return;}
  if(id>=500&&id<500+FLOW_COUNT){
   if(zTesting)return;
-  if(!flowAvailable()){zError510(L"Компонент Flowseal недоступен. На вкладке Zapret нажмите «Проверка».");return;}
+  if(!flowAvailable()){log512(L"Flowseal недоступен");zError510(L"Компонент Flowseal недоступен. На вкладке Zapret нажмите «Проверка».");return;}
   id=13+id-500;
  }
  if(id==1){

@@ -1,6 +1,6 @@
 // HTTPS subscription imports. No hardware identifiers, client impersonation or redirects.
 #include "mbedtls/md.h"
-#define SUBSCR_VERSION511 "5.1.1"
+#define SUBSCR_VERSION511 "5.1.2"
 #define HEADROOM511 32768
 typedef enum {
  SUB_OK, SUB_INVALID, SUB_LOCAL_ID, SUB_NETWORK, SUB_MALFORMED, SUB_TOO_LARGE,
@@ -293,10 +293,11 @@ static void update(char*url){
 }
 static void finishSubscription511(Subscription511 *s){
  fetching=0;
+ log512(L"Ответ подписки. HTTP %d, результат %d",s->code,(int)s->result);
  if(s->result==SUB_OK){
-  if(apply511(s->body,s)){
+  if(apply511(s->body,s)){log512(L"Импорт выполнен");
    forgetURL511(source);source=s->url;s->url=NULL;sourceWithID511=s->withID;
-  }
+  }else log512(L"Импорт не выполнен");
  }else{
   wchar_t msg[512];
   if(s->code)swprintf(msg,512,L"HTTP %d. %ls",s->code,subscriptionProblem511(s));

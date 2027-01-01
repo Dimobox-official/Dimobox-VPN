@@ -52,5 +52,20 @@ int main(void){
  HWND d=CreateDialogW(GetModuleHandleW(NULL),MAKEINTRESOURCEW(830),win,zapDialog511);
  if(!d||!GetDlgItem(d,834)||!wcsstr(zapReport511.text,L"10048")||wcsstr(zapReport511.text,L"private.invalid")||wcsstr(zapReport511.text,base))return 12;
  DestroyWindow(d);puts("Zapret report, Windows/Winsock error distinction and privacy OK");
+ wchar_t path[MAX_PATH],buf[2048]={0};
+ if(!GetCurrentDirectoryW(MAX_PATH-25,path))return 13;
+ wcscat(path,L"\\journal-test.txt");
+ if(logFile512||logOpen512(L"\\\\example.invalid\\journal.txt")||!logOpen512(path))return 14;
+ say(L"private.invalid/password");
+ zChoice=3;reason=740;
+ if(zLaunch())return 15;
+ logClose512();log512(L"unexpected");
+ if(logFile512||logOpen512(path))return 16;
+ HANDLE f=CreateFileW(path,GENERIC_READ,FILE_SHARE_READ,NULL,OPEN_EXISTING,0,NULL);
+ DWORD len=0;
+ if(f==INVALID_HANDLE_VALUE||!ReadFile(f,buf,sizeof buf-2,&len,NULL))return 17;
+ CloseHandle(f);
+ if(buf[0]!=0xfeff||!wcsstr(buf,L"740")||!wcsstr(buf,L"Запись завершена")||!wcsstr(buf,L"Запуск Flowseal")||wcsstr(buf,L"unexpected")||wcsstr(buf,L"private.invalid")||wcsstr(buf,base))return 18;
+ puts("TXT journal UTF-16 BOM, error 740, privacy, stop and no overwrite OK");
  return after>before+2?7:0;
 }

@@ -5,7 +5,7 @@
 #include <commdlg.h>
 #include <fcntl.h>
 #include <io.h>
-#define APP L"Dimobox VPN 5.1.1"
+#define APP L"Dimobox VPN 5.1.2"
 static HWND win,profiles,portbox;
 static HFONT font,big;
 static char *source;
@@ -15,6 +15,8 @@ static int fetching;
 #include "checks.h"
 static int zRunning;
 #include "panel.h"
+#include <stdarg.h>
+#include "log512.h"
 #include "zap46.h"
 #include "zui46.h"
 #include "dialog45.h"
@@ -178,7 +180,7 @@ static LRESULT CALLBACK proc(HWND wnd,UINT msg,WPARAM wp,LPARAM lp){
  if(msg==WM_CLOSE&&registering){say(L"Завершается настройка WARP. Дождитесь ответа перед закрытием.");return 0;}
  if(msg==WM_CLOSE&&testing){cancel=1;say(L"Прерываю тест. Закройте окно после завершения проверки.");return 0;}
  if(msg==WM_ENDSESSION&&wp)tapOff();
- if(msg==WM_DESTROY){close507(&sideWarp);close507(&sideTail);DeleteObject(bg);DeleteObject(font);DeleteObject(big);DeleteObject(mid);DeleteObject(small);DeleteObject(hero510);if(movie50)stop50(0);for(int i=0;i<2;i++)if(keys50[i])UnregisterHotKey(wnd,50+i);trayRemove();zStop();stopBridge();boxstop();halt();PostQuitMessage(0);return 0;}
+ if(msg==WM_DESTROY){logClose512();close507(&sideWarp);close507(&sideTail);DeleteObject(bg);DeleteObject(font);DeleteObject(big);DeleteObject(mid);DeleteObject(small);DeleteObject(hero510);if(movie50)stop50(0);for(int i=0;i<2;i++)if(keys50[i])UnregisterHotKey(wnd,50+i);trayRemove();zStop();stopBridge();boxstop();halt();PostQuitMessage(0);return 0;}
  if(msg==WM_APP+1){finishSubscription511((Subscription511*)lp);return 0;}
  return DefWindowProcW(wnd,msg,wp,lp);
 }
