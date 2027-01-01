@@ -51,7 +51,9 @@ static HMENU trayBuild50(int*warp){
    page=CreatePopupMenu();swprintf(title,192,L"Профили %d – %d",i+1,min(i+16,count));
    sub50(list,page,title,1);
   }
-  wchar_t name[350];swprintf(name,350,L"%d.  %hs:%d  /  %ls",i+1,arr[i].host,arr[i].port,labeltype(&arr[i]));
+  wchar_t name[350],fallback[280],menu[281];int pos=0;
+  for(const wchar_t*t=display513(arr+i,fallback);*t&&pos<279;t++){if(*t=='&')menu[pos++]='&';menu[pos++]=*t;}
+  menu[pos]=0;swprintf(name,350,L"%d.  %ls  /  %ls",i+1,menu,labeltype(&arr[i]));
   AppendMenuW(page,MF_STRING|(choice==i?MF_CHECKED:0),1000+i,name);
  }
  sub50(links,list,L"Выбрать и подключить",count&&!testing&&!fetching&&!leader);

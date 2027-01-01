@@ -5,7 +5,7 @@
 #include <commdlg.h>
 #include <fcntl.h>
 #include <io.h>
-#define APP L"Dimobox VPN 5.1.2"
+#define APP L"Dimobox VPN 5.1.3"
 static HWND win,profiles,portbox;
 static HFONT font,big;
 static char *source;

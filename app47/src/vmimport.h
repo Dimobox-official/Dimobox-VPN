@@ -3,6 +3,13 @@ static const char* vmstr(cJSON*root,const char*name,const char*def){
  cJSON*x=cJSON_GetObjectItemCaseSensitive(root,name);
  return !x?def:cJSON_IsString(x)?x->valuestring:"\x01";
 }
+static void jsonTitle513(cJSON*obj,Profile*p){
+ const char*keys[]={"remarks","name","ps","remark","title","tag",NULL};
+ for(int i=0;keys[i];i++){
+  cJSON*x=cJSON_GetObjectItemCaseSensitive(obj,keys[i]);
+  if(cJSON_IsString(x)&&title513(p,x->valuestring))return;
+ }
+}
 static int vmparse(char*s,Profile*p){
  char data[8200],plain[8200];size_t n=0;
  s[strcspn(s,"#")]=0;size_t l=strlen(s);if(!l||l>8192)return 0;
@@ -36,7 +43,7 @@ static int vmparse(char*s,Profile*p){
   if(*wsHost&&!validhost(wsHost))goto done;
   strcpy(p->path,*path?path:"/");strcpy(p->wsHost,wsHost);
  }else if(!EQ(net,"tcp")||(*path&&strcmp(path,"/")))goto done;
- strcpy(p->host,host);strcpy(p->sni,sni);strcpy(p->uuid,id);strcpy(p->cipher,*sec?sec:"auto");p->proto=VM;ok=1;
+ strcpy(p->host,host);strcpy(p->sni,sni);strcpy(p->uuid,id);strcpy(p->cipher,*sec?sec:"auto");p->proto=VM;if(!*p->title)jsonTitle513(root,p);ok=1;
 done:
  cJSON_Delete(root);SecureZeroMemory(plain,sizeof plain);SecureZeroMemory(data,sizeof data);return ok;
 }

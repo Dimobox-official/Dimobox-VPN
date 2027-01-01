@@ -121,6 +121,21 @@ int main(void){
  finishSubscription511(synthetic511(s.url,"HTTP/1.1 200 OK\r\n\r\nproxies:\n",0));
  CHECK(count==1&&source==original&&wcsstr(note,L"YAML"));
  import(strdup(profile));CHECK(count==1&&!source&&!sourceWithID511);
+ const char*vl="vless://11111111-2222-4333-8444-555555555555@192.0.2.1:443?security=tls&sni=example.invalid";
+ char payload[4096];wchar_t label[400],fallback[280];
+ snprintf(payload,sizeof payload,"%s#%%D0%%9C%%D0%%B8%%D1%%80%%20A%%26B\n%s#%s",vl,vl,"Paris");
+ import(strdup(payload));CHECK(count==2&&!wcscmp(arr[0].title,L"Мир A&B")&&!wcscmp(arr[1].title,L"Paris"));
+ CHECK(!strcmp(arr[0].host,"192.0.2.1")&&!strcmp(arr[0].sni,"example.invalid"));
+ SendMessageW(profiles,LB_GETTEXT,0,(LPARAM)label);CHECK(wcsstr(label,L"Мир A&B"));
+ snprintf(payload,sizeof payload,"{\"servers\":[{\"remarks\":\"\\ud83c\\uddeb\\ud83c\\uddf7 Париж\",\"uri\":\"%s#old\"},{\"name\":\"Берлин\",\"link\":\"%s\"}]}",vl,vl);
+ CHECK(!mbedtls_base64_encode(raw,sizeof raw,&n,(const unsigned char*)payload,strlen(payload)));
+ import(strdup(payload));CHECK(count==2&&!wcscmp(arr[0].title,L"🇫🇷 Париж")&&!wcscmp(arr[1].title,L"Берлин"));
+ import(strdup((char*)raw));CHECK(count==2&&!wcscmp(arr[0].title,L"🇫🇷 Париж"));
+ snprintf(payload,sizeof payload,"%s&remarks=Test%%20City",vl);
+ import(strdup(payload));CHECK(count==1&&!wcscmp(arr[0].title,L"Test City"));
+ snprintf(payload,sizeof payload,"%s#%%FF",vl);import(strdup(payload));
+ CHECK(count==1&&!*arr[0].title&&!wcscmp(display513(arr,fallback),L"192.0.2.1:443"));
+ import(strdup("{\"uri\":\"bad\"}"));CHECK(count==1&&wcsstr(note,L"JSON"));
  printf("OK: %d offline subscription assertions. No network or user registry access.\n",assertions);
  return 0;
 }

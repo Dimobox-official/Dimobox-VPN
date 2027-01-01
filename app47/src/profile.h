@@ -1,4 +1,4 @@
-typedef struct{char cipher[32],congestion[16];char priv[45],peer[45],ips[200],reserved[20];char uuid[37],pbk[44],sid[17],fp[20],obfs[513],service[256];int reality,vision,grpc,salamander;char host[256],sni[256];unsigned char id[16];int port,proto,ws,method;char password[513],path[1025],wsHost[256];} Profile;
+typedef struct{char cipher[32],congestion[16];char priv[45],peer[45],ips[200],reserved[20];char uuid[37],pbk[44],sid[17],fp[20],obfs[513],service[256];int reality,vision,grpc,salamander;char host[256],sni[256];unsigned char id[16];int port,proto,ws,method;char password[513],path[1025],wsHost[256];wchar_t title[121];} Profile;
 static int hex(unsigned char c){return c>='0'&&c<='9'?c-'0':tolower(c)>='a'&&tolower(c)<='f'?tolower(c)-'a'+10:-1;}
 static int decode(char*s){
  char*d=s;while(*s){if(*s=='%'){
@@ -42,11 +42,37 @@ static int ssdecode(char*s,Profile*p){
  p->method=EQ(cred,"aes-128-gcm")?1:EQ(cred,"aes-256-gcm")?2:EQ(cred,"chacha20-ietf-poly1305")?3:0;
  strcpy(p->password,pw);SecureZeroMemory(cred,sizeof cred);return p->method!=0;
 }
+// Labels are display-only. Never substitute them for a host or TLS name.
+static int title513(Profile*p,const char*utf){
+ if(!utf||!*utf||strlen(utf)>8192)return 0;
+ wchar_t tmp[8193],clean[121];int n=0,space=0;
+ if(!MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,utf,-1,tmp,8193))return 0;
+ for(int i=0;tmp[i]&&n<120;i++){
+  unsigned c=tmp[i];
+  if(c<=32||(c>=127&&c<=160)||c==0x2028||c==0x2029){space=n>0;continue;}
+  if((c>=0x202a&&c<=0x202e)||(c>=0x2066&&c<=0x2069)||c==0x200b||c==0xfeff||c==0x200e||c==0x200f)continue;
+  int pair=c>=0xd800&&c<=0xdbff;
+  if(n+space+1+pair>120)break;
+  if(space)clean[n++]=' ';space=0;
+  clean[n++]=c;if(pair)clean[n++]=tmp[++i];
+ }
+ if(!n)return 0;
+ clean[n]=0;lstrcpyW(p->title,clean);return 1;
+}
+static const wchar_t*display513(Profile*p,wchar_t fallback[280]){
+ if(*p->title)return p->title;
+ swprintf(fallback,280,L"%hs:%d",p->host,p->port);return fallback;
+}
 #include "vmimport.h"
 static int parse(char *s,Profile*p){
  if(strlen(s)>8192||strpbrk(s,"\r\n\t"))return 0;
  memset(p,0,sizeof *p);strcpy(p->path,"/");
  strcpy(p->fp,"chrome");
+ char*fragment=strchr(s,'#');
+ if(fragment){
+  *fragment++=0;
+  if(decode(fragment))title513(p,fragment);
+ }
  if(starts(s,"vmess://"))return vmparse(s+8,p);
  if(starts(s,"tuic://")){s+=7;p->proto=TUIC;}
  else if(starts(s,"anytls://")){s+=9;p->proto=ANY;}
@@ -56,7 +82,7 @@ static int parse(char *s,Profile*p){
  else if(starts(s,"trojan://")){s+=9;p->proto=TR;}
  else if(starts(s,"ss://")){s+=5;p->proto=SS;}
  else return 0;
- s[strcspn(s,"#")]=0;char *at=strchr(s,'@');if(!at||s==at)return 0;*at=0;
+ char *at=strchr(s,'@');if(!at||s==at)return 0;*at=0;
  if(p->proto==SS){if(!ssdecode(s,p))return 0;}
  else if(p->proto==TR||p->proto==HY||p->proto==ANY){if(!decode(s)||!*s||strlen(s)>512)return 0;strcpy(p->password,s);}
  else {
@@ -82,6 +108,9 @@ static int parse(char *s,Profile*p){
   char*key=q;q=strchr(key,'&');if(q)*q++=0;
   if(!*key)continue;
   char*v=strchr(key,'=');if(!v)return 0;*v++=0;
+  if(EQ(key,"remarks")||EQ(key,"remark")||EQ(key,"name")||EQ(key,"ps")){
+   if(!*p->title&&decode(v))title513(p,v);continue;
+  }
   if(!decode(v))return 0;if(!*v)continue;
   if(EQ(key,"security")&&EQ(v,"tls")&&!p->reality)tls=1;
   else if(EQ(key,"security")&&EQ(v,"reality")&&p->proto==VL&&!tls)p->reality=1;

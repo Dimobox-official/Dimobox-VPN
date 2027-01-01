@@ -46,9 +46,10 @@ static void row(DRAWITEMSTRUCT*o){
  int i=o->itemID;RECT r=o->rcItem;HDC d=o->hDC;FillRect(d,&r,bg);
  int sel=o->itemState&ODS_SELECTED;r.bottom-=3;
  if(sel)tile(d,r,13,RGB(27,65,88),RGB(45,133,150));
- wchar_t line[300],ping[44];swprintf(line,300,L"%hs:%d",arr[i].host,arr[i].port);
+ wchar_t fallback[280],ping[44],detail[340];const wchar_t*line=display513(arr+i,fallback);
+ if(*arr[i].title)swprintf(detail,340,L"%ls   /   %hs:%d",labeltype(arr+i),arr[i].host,arr[i].port);
  printAt(d,mid,sel?AQUA:INK,r.left+11,r.top+3,r.right-r.left-120,21,line,0);
- printAt(d,small,DIM,r.left+11,r.top+23,r.right-r.left-120,17,labeltype(arr+i),0);
+ printAt(d,small,DIM,r.left+11,r.top+23,r.right-r.left-120,17,*arr[i].title?detail:labeltype(arr+i),0);
  if(ms[i]>=0)swprintf(ping,44,L"%d мс",ms[i]);else wcscpy(ping,ms[i]==-1?L"Ядро":ms[i]==-4?L"Порт":ms[i]==-5?L"SOCKS":ms[i]==-6?L"Связь":ms[i]==-7?L"TLS":ms[i]==-8?L"HTTP":ms[i]==-2?L"Тест…":L"—");
  printAt(d,font,ms[i]>=0?AQUA:(ms[i]==-1||ms[i]<=-4)?RGB(253,168,132):DIM,r.right-90,r.top+6,78,32,ping,DT_RIGHT);
 }

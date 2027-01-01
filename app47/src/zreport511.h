@@ -154,7 +154,7 @@ static void makeReport(const wchar_t*dir,int hint,Environment e,Report*r){
  if(client.kind==FILE_X64&&e.native==OS_X86)r->mismatch++;
 #else
  int ver=511;(void)hint;
- add(r,L"Dimobox VPN 5.1.2, x86\r\n");
+ add(r,L"Dimobox VPN 5.1.3, x86\r\n");
 #endif
  int wide=e.native==OS_X64;
  add(r,L"\r\nКомплект Flowseal для %ls\r\n",archNames[e.native]);
@@ -180,7 +180,7 @@ static void makeReport(const wchar_t*dir,int hint,Environment e,Report*r){
  add(r,L"Драйвер не запускался. Права клиента не проверялись.\r\n");
  if(r->mismatch)lstrcpyW(r->summary,L"Найдены файлы другой разрядности. Установите полный комплект Dimobox для этой системы.");
  else if(r->missing)lstrcpyW(r->summary,L"Не все файлы доступны. Проверьте комплект установки. Не отключайте защиту Windows.");
- else if(r->changed||r->unknown)lstrcpyW(r->summary,L"Часть файлов не удалось сопоставить с комплектом 5.0.7–5.1.2. Другая версия файла сама по себе не доказывает неисправность.");
+ else if(r->changed||r->unknown)lstrcpyW(r->summary,L"Часть файлов не удалось сопоставить с комплектом 5.0.7–5.1.3. Другая версия файла сама по себе не доказывает неисправность.");
  else if(e.bfe==2||e.bfe==3)lstrcpyW(r->summary,L"Служба BFE не работает или не найдена. Это может мешать запуску системного драйвера.");
  else if(ver>=507&&ver<=509&&e.mode>=3)lstrcpyW(r->summary,L"Файлы совпадают. В этой версии мог сбрасываться выбор профиля. Порядок запуска исправлен в 5.1.0.");
  else if(!ver)lstrcpyW(r->summary,L"Файлы Flowseal совпадают. Версия клиента не подтверждена.");

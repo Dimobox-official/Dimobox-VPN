@@ -1,6 +1,6 @@
 // HTTPS subscription imports. No hardware identifiers, client impersonation or redirects.
 #include "mbedtls/md.h"
-#define SUBSCR_VERSION511 "5.1.2"
+#define SUBSCR_VERSION511 "5.1.3"
 #define HEADROOM511 32768
 typedef enum {
  SUB_OK, SUB_INVALID, SUB_LOCAL_ID, SUB_NETWORK, SUB_MALFORMED, SUB_TOO_LARGE,
@@ -201,11 +201,34 @@ static const wchar_t* subscriptionProblem511(const Subscription511*s){
   default:return L"Не удалось проверить адрес подписки. Нужна прямая HTTPS-ссылка.";
  }
 }
+// Only accept JSON carrying explicit profile links, never executable configuration.
+static int jsonLinks513(char*text,Profile*dst,int*bad){
+ if(strlen(text)>CAP||strstr(text,"\\u0000"))return 0;
+ cJSON*root=cJSON_ParseWithOpts(text,NULL,1),*items=root;
+ if(!root)return 0;
+ const char*lists[]={"servers","profiles","links","data","proxies",NULL};
+ for(int i=0;lists[i]&&cJSON_IsObject(root);i++){
+  cJSON*x=cJSON_GetObjectItemCaseSensitive(root,lists[i]);
+  if(cJSON_IsArray(x)){items=x;break;}
+ }
+ int count=0,array=cJSON_IsArray(items);
+ for(cJSON*it=array?items->child:items;it;it=array?it->next:NULL){
+  const char*keys[]={"uri","link","url","vless",NULL};
+  cJSON*value=it;
+  if(cJSON_IsObject(it))for(int j=0;keys[j];j++){
+   cJSON*x=cJSON_GetObjectItemCaseSensitive(it,keys[j]);if(cJSON_IsString(x)){value=x;break;}
+  }
+  if(count==512||!cJSON_IsString(value)||!parse(value->valuestring,dst+count)){(*bad)++;continue;}
+  if(cJSON_IsObject(it))jsonTitle513(it,dst+count);
+  count++;
+ }
+ cJSON_Delete(root);return count;
+}
 static const wchar_t* formatIssue511(const char *text){
  if(!*text)return L"Список профилей пуст.";
  if(*text=='<')return L"Получена веб-страница вместо списка профилей. Нужна прямая ссылка для VPN-клиента.";
  if(starts(text,"[Interface]"))return NULL;
- if(*text=='{'||*text=='[')return L"Получен JSON или другой структурированный файл. Нужен список ссылок VPN или Base64.";
+
  if(starts(text,"proxies:")||starts(text,"proxy-groups:")||starts(text,"proxy-providers:")||
     strstr(text,"\nproxies:")||strstr(text,"\nproxy-groups:")||strstr(text,"\nproxy-providers:"))
   return L"Получена конфигурация Clash / YAML. Запросите у провайдера список ссылок VPN или Base64.";
@@ -217,7 +240,7 @@ static int apply511(char*buf,const Subscription511 *sub){
  if(!strncmp(text,"\xef\xbb\xbf",3))text=strip(text+3);
  const wchar_t*issue=formatIssue511(text);
  int wg=starts(text,"[Interface]");
- if(!issue&&!wg){
+ if(!issue&&!wg&&*text!='{'&&*text!='['){
   if(unpack(text)){
    text=strip(text);
    issue=formatIssue511(text);
@@ -227,13 +250,15 @@ static int apply511(char*buf,const Subscription511 *sub){
  }
  if(issue){say(issue);return 0;}
  Profile *tmp=calloc(512,sizeof(Profile));if(!tmp){say(L"Недостаточно памяти.");return 0;}
- int bad=0,n=wg?wgparse(text,tmp):getprofilelines511(text,tmp,&bad);
+ int json=!wg&&(*text=='{'||*text=='[');
+ int bad=0,n=wg?wgparse(text,tmp):json?jsonLinks513(text,tmp,&bad):getprofilelines511(text,tmp,&bad);
  if(n){
   SendMessageW(profiles,LB_RESETCONTENT,0,0);count=n;memcpy(arr,tmp,sizeof arr);
-  switch505(0);for(int i=0;i<n;i++){ms[i]=-3;wchar_t label[380];swprintf(label,380,L"%d.  %hs:%d    /    %ls",i+1,arr[i].host,arr[i].port,labeltype(&arr[i]));SendMessageW(profiles,LB_ADDSTRING,0,(LPARAM)label);}
+  switch505(0);for(int i=0;i<n;i++){ms[i]=-3;wchar_t label[380],fallback[280];swprintf(label,380,L"%d.  %ls    /    %ls",i+1,display513(arr+i,fallback),labeltype(&arr[i]));SendMessageW(profiles,LB_ADDSTRING,0,(LPARAM)label);}
   SendMessageW(profiles,LB_SETCURSEL,0,0);
   wchar_t noteText[220];swprintf(noteText,220,L"Загружено профилей: %d. Пропущено: %d. %ls",n,bad,sub&&sub->withID?L"X-HWID отправлен.":L"Список хранится в памяти.");say(noteText);
- }else if(wg)say(L"Не удалось прочитать профиль WireGuard. Проверьте файл .conf.");
+ }else if(json)say(L"В JSON нет совместимых ссылок. Нужны записи с полем uri, link или url. Прежний список сохранён.");
+ else if(wg)say(L"Не удалось прочитать профиль WireGuard. Проверьте файл .conf.");
  else if(sub&&sub->active&&!sub->withID)say(L"Нет совместимых профилей. На сервере включён учёт устройств. Проверьте настройку X-HWID.");
  else if(sub&&sub->html)say(L"Сервер вернул HTML без профилей. Нужна прямая ссылка для VPN-клиента.");
  else if(sub&&!sub->withID)say(L"Нет совместимых профилей. Проверьте формат и параметры ссылок. Если провайдер требует X-HWID, повторите импорт с ID.");

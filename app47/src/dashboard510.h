@@ -160,7 +160,7 @@ static void sidebar510(HDC d){
   focusRect510(d,id);
  }
  if(d){
-  printAt(d,small,DIM,0,height510-36,rail510,24,L"VPN   5.1.2",DT_CENTER);
+  printAt(d,small,DIM,0,height510-36,rail510,24,L"VPN   5.1.3",DT_CENTER);
   if(!compact50)printAt(d,small,DIM,0,height510-60,rail510,22,L"Ctrl + 1 – 6",DT_CENTER);
   printAt(d,big,INK,left510,0,span510-200,top510,pages510[page505],0);
  }
@@ -219,7 +219,7 @@ static void connectPage510(HDC d){
   printAt(d,hero510,INK,l+pad+18,textY,right-l-pad-18,38,state,0);
   int i=(int)SendMessageW(profiles,LB_GETCURSEL,0,0);
   wchar_t line[330];
-  if(i>=0&&i<count)swprintf(line,330,L"%hs:%d   /   %ls",arr[i].host,arr[i].port,labeltype(arr+i));
+  if(i>=0&&i<count){wchar_t fallback[280];swprintf(line,330,L"%ls   /   %ls",display513(arr+i,fallback),labeltype(arr+i));}
   else lstrcpyW(line,width510<850?L"Добавьте сервер или откройте Link.":L"Добавьте профиль VPN или откройте Dimobox Link.");
   printAt(d,font,DIM,l+pad,textY+39,right-l-pad,22,tailActive?L"Частная сеть Tailscale":line,0);
  }
